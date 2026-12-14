@@ -1,28 +1,21 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { VaultForgeLogo } from '../common/VaultForgeLogo';
 import { useVaultStore } from '../../store/vaultStore';
-import { useTelemetryStore } from '../../store/telemetryStore';
 import type { LoginCredential } from '../../types/vault';
 import {
   Lock,
   Unlock,
   AlertOctagon,
   KeyRound,
-  Terminal,
   Clock,
-  Sparkles,
   Search,
   ShieldCheck,
-  User,
   ChevronDown,
-  ExternalLink,
   Copy,
   Check,
   Shield,
-  Cpu,
   Key,
-  X,
-  Plus
+  X
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -32,26 +25,18 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
   const {
-    availableVaults,
     activeVault,
     isUnlocked,
     records,
     lockVault,
     panicLock,
-    autoLockRemainingSeconds,
-    isDemoMode,
-    exitDemoMode
+    autoLockRemainingSeconds
   } = useVaultStore();
 
-  const { toggleDrawer, logs } = useTelemetryStore();
   const [secondsLeft, setSecondsLeft] = useState(autoLockRemainingSeconds);
-
-  // Command Palette / Search Modal State
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
-
-  // Profile Dropdown State
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
 
@@ -59,7 +44,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
     setSecondsLeft(autoLockRemainingSeconds);
   }, [autoLockRemainingSeconds]);
 
-  // Global Ctrl+K / Cmd+K listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
@@ -77,7 +61,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isUnlocked]);
 
-  // Close profile dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
@@ -88,14 +71,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Format countdown mm:ss
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60);
     const s = secs % 60;
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
-  // Search Results
   const filteredRecords = searchQuery.trim()
     ? records
         .filter((r) => !r.isDeleted)
@@ -116,46 +97,27 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
     setTimeout(() => setCopiedId(null), 1500);
   };
 
+  const memMb = activeVault?.kdfParams?.memlimit
+    ? Math.round(activeVault.kdfParams.memlimit / (1024 * 1024))
+    : 64;
+  const ops = activeVault?.kdfParams?.opslimit ?? 3;
+
   return (
     <>
       <header className="sticky top-0 z-30 w-full bg-cyber-bg/90 border-b border-cyber-border backdrop-blur-md select-none">
-        {/* Persistent Demo Sandbox Banner */}
-        {isDemoMode && (
-          <div className="w-full bg-cyber-violet/20 border-b border-cyber-violet/40 px-4 py-1.5 flex items-center justify-between text-xs font-mono text-cyber-violet">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-3.5 h-3.5 animate-spin-slow" />
-              <span className="font-bold tracking-wider uppercase">
-                DEMO SANDBOX ACTIVE — ISOLATED TEST ENVIRONMENT
-              </span>
-              <span className="text-cyber-muted text-[11px] hidden sm:inline">
-                (No production vault data will be touched)
-              </span>
-            </div>
-            <button
-              onClick={exitDemoMode}
-              className="px-2 py-0.5 rounded bg-cyber-violet text-white font-bold text-[10px] hover:bg-cyber-violet/80 transition-colors uppercase tracking-wider"
-            >
-              Exit & Wipe Demo Data
-            </button>
-          </div>
-        )}
-
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          {/* Brand & Logo */}
           <div
-            onClick={() => onNavigate(isUnlocked ? 'dashboard' : 'landing')}
+            onClick={() => onNavigate(isUnlocked ? 'vault' : 'landing')}
             className="cursor-pointer flex items-center gap-3 shrink-0"
           >
             <VaultForgeLogo size="md" />
           </div>
 
-          {/* Center: Search & Vault Info */}
           {isUnlocked && (
             <div className="flex-1 max-w-xl mx-2 hidden md:flex items-center gap-3">
-              {/* Active Vault Badge */}
               {activeVault && (
                 <div
-                  onClick={() => onNavigate('dashboard')}
+                  onClick={() => onNavigate('vault')}
                   className="cursor-pointer flex items-center gap-2 px-3 py-1.5 rounded-xl bg-cyber-card border border-cyber-border hover:border-cyber-cyan/40 transition-colors shrink-0 text-xs font-mono"
                   title="Active Encrypted Vault"
                 >
@@ -172,7 +134,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
                 </div>
               )}
 
-              {/* Global Search Trigger Bar */}
               <button
                 onClick={() => setIsSearchOpen(true)}
                 className="flex-1 flex items-center justify-between px-3.5 py-1.5 rounded-xl bg-cyber-card/70 hover:bg-cyber-card border border-cyber-border hover:border-cyber-cyan/50 text-cyber-muted text-xs font-mono transition-all group"
@@ -190,9 +151,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
             </div>
           )}
 
-          {/* Right Actions */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            {/* Security Status Badge */}
             {isUnlocked && (
               <div
                 className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyber-success/10 border border-cyber-success/30 text-cyber-success text-[10px] font-mono font-bold tracking-wider"
@@ -204,22 +163,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
               </div>
             )}
 
-            {/* C-Telemetry Drawer Button */}
-            <button
-              onClick={toggleDrawer}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-cyber-card hover:bg-cyber-elevated border border-cyber-border hover:border-cyber-cyan/40 text-cyber-muted hover:text-cyber-cyan text-xs font-mono transition-colors"
-              title="Toggle C-Engine Telemetry Drawer"
-            >
-              <Terminal className="w-3.5 h-3.5 text-cyber-cyan" />
-              <span className="hidden lg:inline">Telemetry</span>
-              <span className="px-1 py-0.2 rounded bg-cyber-primary/20 text-cyber-cyan text-[10px] font-bold">
-                {logs.length}
-              </span>
-            </button>
-
             {isUnlocked ? (
               <>
-                {/* Quick Password Generator */}
                 <button
                   onClick={() => onNavigate('generator')}
                   className={`p-2 rounded-lg border transition-colors ${
@@ -232,7 +177,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
                   <KeyRound className="w-4 h-4" />
                 </button>
 
-                {/* Auto-lock countdown */}
                 <div
                   className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-mono ${
                     secondsLeft < 60
@@ -245,7 +189,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
                   <span>{formatTime(secondsLeft)}</span>
                 </div>
 
-                {/* Standard Lock */}
                 <button
                   onClick={() => lockVault()}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-cyber-card hover:bg-cyber-elevated border border-cyber-border text-cyber-muted hover:text-cyber-text text-xs font-mono transition-colors"
@@ -255,22 +198,20 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
                   <span className="hidden sm:inline">Lock</span>
                 </button>
 
-                {/* Panic Lock Button */}
                 <button
                   onClick={() => panicLock()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyber-danger/15 hover:bg-cyber-danger/25 border border-cyber-danger/40 text-cyber-danger font-mono text-xs font-bold transition-all shadow-cyber-sm hover:shadow-[0_0_15px_rgba(255,77,109,0.3)] animate-pulse"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyber-danger/15 hover:bg-cyber-danger/25 border border-cyber-danger/40 text-cyber-danger font-mono text-xs font-bold transition-all shadow-cyber-sm hover:shadow-[0_0_15px_rgba(255,77,109,0.3)]"
                   title="Panic Lock: Immediate zeroing of key buffers and session wipe (Ctrl+Shift+L)"
                 >
                   <AlertOctagon className="w-3.5 h-3.5" />
                   <span>Panic Lock</span>
                 </button>
 
-                {/* User Profile Dropdown */}
                 <div className="relative" ref={profileRef}>
                   <button
                     onClick={() => setProfileOpen(!profileOpen)}
                     className="flex items-center gap-1.5 p-1.5 rounded-lg bg-cyber-card hover:bg-cyber-elevated border border-cyber-border hover:border-cyber-cyan/40 transition-colors"
-                    title="User Profile & Security Status"
+                    title="Vault Menu"
                   >
                     <div className="w-6 h-6 rounded-md bg-gradient-to-br from-cyber-primary to-cyber-cyan flex items-center justify-center text-white text-[11px] font-bold font-mono">
                       {activeVault?.name?.charAt(0) || 'V'}
@@ -278,47 +219,24 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
                     <ChevronDown className="w-3 h-3 text-cyber-muted" />
                   </button>
 
-                  {/* Profile Dropdown Menu */}
                   {profileOpen && (
                     <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-cyber-bgSecondary border border-cyber-border shadow-2xl backdrop-blur-xl p-3 space-y-3 z-50 font-mono text-xs">
                       <div className="p-2.5 rounded-xl bg-cyber-bg border border-cyber-border space-y-1">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] text-cyber-muted uppercase">Security Tier</span>
+                          <span className="text-[10px] text-cyber-muted uppercase">Vault Session</span>
                           <span className="text-[9px] px-1.5 py-0.2 rounded bg-cyber-primary/20 text-cyber-cyan border border-cyber-primary/40 font-bold">
-                            MIL-SPEC C11
+                            ACTIVE
                           </span>
                         </div>
                         <div className="font-bold text-white truncate">
-                          {activeVault?.name || 'Default Vault'}
+                          {activeVault?.name || 'Encrypted Vault'}
                         </div>
                         <div className="text-[10px] text-cyber-muted truncate">
-                          Argon2id (m: 64MB, t: 3, p: 1)
+                          Argon2id (m: {memMb}MB, t: {ops}, p: 1)
                         </div>
                       </div>
 
                       <div className="space-y-1">
-                        <button
-                          onClick={() => {
-                            setProfileOpen(false);
-                            onNavigate('identity');
-                          }}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-cyber-elevated text-cyber-text transition-colors text-left"
-                        >
-                          <ShieldCheck className="w-4 h-4 text-cyber-cyan" />
-                          <span>Identity & Multi-Auth</span>
-                        </button>
-
-                        <button
-                          onClick={() => {
-                            setProfileOpen(false);
-                            onNavigate('diagnostics');
-                          }}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-cyber-elevated text-cyber-text transition-colors text-left"
-                        >
-                          <Cpu className="w-4 h-4 text-cyber-violet" />
-                          <span>System Diagnostics</span>
-                        </button>
-
                         <button
                           onClick={() => {
                             setProfileOpen(false);
@@ -327,7 +245,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
                           className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-cyber-elevated text-cyber-text transition-colors text-left"
                         >
                           <Key className="w-4 h-4 text-cyber-muted" />
-                          <span>Vault Preferences</span>
+                          <span>Vault Settings</span>
                         </button>
                       </div>
 
@@ -371,18 +289,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
         </div>
       </header>
 
-      {/* Global Command Palette / Fuzzy Search Modal */}
       {isSearchOpen && (
         <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4">
-          {/* Backdrop */}
           <div
             className="fixed inset-0 bg-black/75 backdrop-blur-md"
             onClick={() => setIsSearchOpen(false)}
           />
 
-          {/* Modal Container */}
           <div className="relative z-50 w-full max-w-2xl rounded-2xl bg-cyber-bgSecondary border border-cyber-cyan/40 shadow-2xl backdrop-blur-2xl overflow-hidden font-mono flex flex-col max-h-[540px]">
-            {/* Search Input Bar */}
             <div className="flex items-center gap-3 px-4 py-3.5 border-b border-cyber-border bg-cyber-bg/80">
               <Search className="w-5 h-5 text-cyber-cyan" />
               <input
@@ -406,7 +320,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
               </kbd>
             </div>
 
-            {/* Results List */}
             <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
               {searchQuery.trim() === '' ? (
                 <div className="py-10 text-center space-y-2">
@@ -441,7 +354,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-white text-xs truncate">{r.title}</span>
                           <span className="text-[9px] px-1.5 py-0.2 rounded bg-cyber-card border border-cyber-border text-cyber-muted">
-                            {r.category || 'General'}
+                            {r.category || 'Uncategorized'}
                           </span>
                         </div>
                         {r.type === 'login' && (
@@ -476,22 +389,19 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
               )}
             </div>
 
-            {/* Quick Actions Footer */}
             <div className="p-3 border-t border-cyber-border bg-cyber-bg/90 flex items-center justify-between text-xs text-cyber-muted">
               <span className="text-[11px]">
                 Showing {filteredRecords.length} matching items
               </span>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    setIsSearchOpen(false);
-                    onNavigate('vault');
-                  }}
-                  className="hover:text-cyber-cyan transition-colors"
-                >
-                  Open Vault View →
-                </button>
-              </div>
+              <button
+                onClick={() => {
+                  setIsSearchOpen(false);
+                  onNavigate('vault');
+                }}
+                className="hover:text-cyber-cyan transition-colors"
+              >
+                Open Vault View →
+              </button>
             </div>
           </div>
         </div>

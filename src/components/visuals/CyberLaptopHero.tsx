@@ -6,20 +6,15 @@ import {
   Lock,
   Unlock,
   Key,
-  Eye,
   EyeOff,
+  Eye,
   Sparkles,
   ArrowRight,
   ArrowLeft,
-  LifeBuoy,
   RefreshCw,
-  AlertTriangle,
-  Cpu,
-  CheckCircle2
+  AlertTriangle
 } from 'lucide-react';
 import { useVaultStore } from '../../store/vaultStore';
-import { PinKeypad } from '../auth/PinKeypad';
-import { IrisScannerModal } from '../auth/IrisScannerModal';
 import type { AuthMethodType } from '../../types/auth';
 
 interface CyberLaptopHeroProps {
@@ -39,9 +34,6 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
     availableVaults,
     unlockVault,
     unlockWithRecoveryKey,
-    unlockWithPin,
-    unlockWithBiometrics,
-    unlockWithIris,
     refreshVaults
   } = useVaultStore();
 
@@ -57,7 +49,6 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
   const [recoveryInput, setRecoveryInput] = useState('');
   const [isUnlocking, setIsUnlocking] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [isIrisModalOpen, setIsIrisModalOpen] = useState(false);
 
   useEffect(() => {
     refreshVaults();
@@ -69,19 +60,6 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
     }
   }, [availableVaults, selectedVaultId]);
 
-  const selectedVault = availableVaults.find((v) => v.id === selectedVaultId);
-
-  // Auto-switch to vault's preferred method if registered
-  useEffect(() => {
-    if (selectedVault?.preferredAuthMethod) {
-      if (selectedVault.preferredAuthMethod === 'pin' && selectedVault.pinAuth?.enabled) {
-        setActiveAuthTab('pin');
-      } else if (selectedVault.preferredAuthMethod === 'biometric' && selectedVault.biometricAuth?.enabled) {
-        setActiveAuthTab('biometric');
-      }
-    }
-  }, [selectedVault]);
-
   // Handle 3D Parallax Tilt based on mouse position (only when in hero view, not when zoomed in)
   useEffect(() => {
     if (isEnteringLogin) {
@@ -91,10 +69,9 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
 
     const handleMouseMove = (e: MouseEvent) => {
       const { innerWidth, innerHeight } = window;
-      const x = (e.clientX / innerWidth - 0.5) * 2; // -1 to 1
-      const y = (e.clientY / innerHeight - 0.5) * 2; // -1 to 1
+      const x = (e.clientX / innerWidth - 0.5) * 2;
+      const y = (e.clientY / innerHeight - 0.5) * 2;
 
-      // Subtle, refined 3D tilt
       setTilt({
         rotateX: 10 - y * 9,
         rotateY: -14 + x * 12
@@ -105,10 +82,9 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
     return () => window.removeEventListener('mousemove', handleMouseMove);
   }, [isEnteringLogin]);
 
-  // Auth Handlers inside laptop
   const handlePasswordUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!password || isUnlocking) return;
+    if (!password || isUnlocking || !selectedVaultId) return;
     setIsUnlocking(true);
     setAuthError(null);
     try {
@@ -125,43 +101,9 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
     }
   };
 
-  const handlePinUnlock = async (pin: string) => {
-    setIsUnlocking(true);
-    setAuthError(null);
-    try {
-      const ok = await unlockWithPin(selectedVaultId, pin);
-      if (ok) {
-        onLoginSuccess();
-      } else {
-        setAuthError('Incorrect PIN.');
-      }
-    } catch (err: any) {
-      setAuthError(err?.message || 'PIN unlock failed');
-    } finally {
-      setIsUnlocking(false);
-    }
-  };
-
-  const handleBiometricUnlock = async () => {
-    setIsUnlocking(true);
-    setAuthError(null);
-    try {
-      const ok = await unlockWithBiometrics(selectedVaultId);
-      if (ok) {
-        onLoginSuccess();
-      } else {
-        setAuthError('Biometric verification failed.');
-      }
-    } catch (err: any) {
-      setAuthError(err?.message || 'Biometric authentication cancelled');
-    } finally {
-      setIsUnlocking(false);
-    }
-  };
-
   const handleRecoveryUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!recoveryInput || isUnlocking) return;
+    if (!recoveryInput || isUnlocking || !selectedVaultId) return;
     setIsUnlocking(true);
     setAuthError(null);
     try {
@@ -178,11 +120,6 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
       setIsUnlocking(false);
     }
   };
-
-  // Registered methods for current account
-  const hasBiometric = !!selectedVault?.biometricAuth?.enabled;
-  const hasPin = !!selectedVault?.pinAuth?.enabled;
-  const hasIris = !!selectedVault?.irisAuth?.registered;
 
   return (
     <div
@@ -207,7 +144,6 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
       <AnimatePresence>
         {!isEnteringLogin && (
           <>
-            {/* Card 1: Floating Encrypted Password Card (Left) */}
             <motion.div
               initial={{ opacity: 0, x: -30, y: 20 }}
               animate={{ opacity: 1, x: 0, y: [0, -10, 0] }}
@@ -234,7 +170,6 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
               </div>
             </motion.div>
 
-            {/* Card 2: Floating Rotating Biometric Fingerprint (Right) */}
             <motion.div
               initial={{ opacity: 0, x: 30, y: -20 }}
               animate={{ opacity: 1, x: 0, y: [0, 12, 0] }}
@@ -249,11 +184,10 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                 <div className="absolute inset-0 rounded-full border border-dashed border-cyber-violet/50 animate-spin" style={{ animationDuration: '9s' }} />
                 <Fingerprint className="w-8 h-8 text-cyber-cyan animate-pulse drop-shadow-[0_0_8px_#22E3FF]" />
               </div>
-              <div className="text-[10px] font-bold text-white uppercase tracking-wider">WebAuthn Active</div>
-              <div className="text-[9px] text-cyber-violet mt-0.5">Windows Hello / Passkeys</div>
+              <div className="text-[10px] font-bold text-white uppercase tracking-wider">Argon2id KDF</div>
+              <div className="text-[9px] text-cyber-violet mt-0.5">Memory-Hard Key Wrap</div>
             </motion.div>
 
-            {/* Card 3: Floating Holographic Security Shield Badge (Bottom Right) */}
             <motion.div
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: [0, -8, 0] }}
@@ -296,7 +230,6 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
           if (!isEnteringLogin) onOpenLogin();
         }}
       >
-        {/* LAPTOP SCREEN LID */}
         <div
           className={`relative rounded-t-2xl sm:rounded-t-3xl border-2 transition-all duration-700 overflow-hidden ${
             isEnteringLogin
@@ -304,7 +237,6 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
               : 'border-cyber-cyan/30 group-hover:border-cyber-cyan/60 shadow-[0_0_40px_rgba(34,227,255,0.18)] bg-[#070D1F] h-[330px] sm:h-[390px]'
           }`}
         >
-          {/* Top Screen Bezel & Web Camera Dot */}
           <div className="h-6 sm:h-7 bg-[#060B1A] border-b border-cyber-border/60 px-4 flex items-center justify-between select-none">
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-cyber-danger/70" />
@@ -312,7 +244,6 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
               <span className="w-2.5 h-2.5 rounded-full bg-cyber-success/70" />
             </div>
 
-            {/* Camera Lens */}
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 rounded-full bg-[#0F1B35] border border-cyber-cyan/40 flex items-center justify-center">
                 <div className="w-0.5 h-0.5 rounded-full bg-cyber-cyan animate-pulse" />
@@ -322,7 +253,6 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
               </span>
             </div>
 
-            {/* Back to Home Button when in Login Mode */}
             {isEnteringLogin ? (
               <button
                 type="button"
@@ -343,7 +273,6 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
             )}
           </div>
 
-          {/* SCREEN SCANNING LASER SWEEP (Triggered on login transition) */}
           {isEnteringLogin && (
             <motion.div
               initial={{ top: '0%' }}
@@ -353,15 +282,10 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
             />
           )}
 
-          {/* ======================================================== */}
-          {/* VIEW A: HERO LAPTOP DISPLAY (When on Landing Page)       */}
-          {/* ======================================================== */}
           {!isEnteringLogin && (
             <div className="p-4 sm:p-6 h-[calc(100%-28px)] flex flex-col justify-between font-mono select-none relative overflow-hidden bg-gradient-to-b from-[#080E24] via-[#050A18] to-[#040713]">
-              {/* Subtle background matrix lines */}
               <div className="absolute inset-0 opacity-15 pointer-events-none bg-[radial-gradient(#22E3FF_1px,transparent_1px)] [background-size:16px_16px]" />
 
-              {/* Screen Top Bar */}
               <div className="flex items-center justify-between text-[11px] border-b border-cyber-border/40 pb-2 relative z-10">
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-cyber-cyan animate-ping" />
@@ -372,7 +296,6 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                 </span>
               </div>
 
-              {/* Console Data Stream & Live Telemetry Mock */}
               <div className="space-y-2 relative z-10 py-1">
                 <div className="grid grid-cols-2 gap-2 text-[10px]">
                   <div className="p-2 rounded-lg bg-cyber-bg/80 border border-cyber-border/60">
@@ -385,7 +308,6 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                   </div>
                 </div>
 
-                {/* Simulated Cryptographic Visualizer */}
                 <div className="p-3 rounded-xl bg-cyber-bg/90 border border-cyber-cyan/30 shadow-[inset_0_0_15px_rgba(34,227,255,0.06)] space-y-1.5">
                   <div className="flex justify-between text-[10px]">
                     <span className="text-cyber-muted">ENCRYPTION PIPELINE:</span>
@@ -404,7 +326,6 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                 </div>
               </div>
 
-              {/* Bottom Screen Hint to click & zoom */}
               <div className="p-2.5 rounded-xl bg-cyber-primary/20 border border-cyber-primary/50 text-center relative z-10 group-hover:bg-cyber-primary/30 transition-all flex items-center justify-center gap-2 text-xs font-bold text-white shadow-cyber-sm">
                 <span>Click Laptop to Enter Encrypted Vault</span>
                 <ArrowRight className="w-3.5 h-3.5 text-cyber-cyan group-hover:translate-x-1 transition-transform" />
@@ -412,13 +333,9 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
             </div>
           )}
 
-          {/* ======================================================== */}
-          {/* VIEW B: CINEMATIC LOGIN INTERFACE (INSIDE LAPTOP SCREEN) */}
-          {/* ======================================================== */}
           {isEnteringLogin && (
             <div className="p-5 sm:p-7 h-[calc(100%-28px)] flex flex-col justify-between font-mono select-none overflow-y-auto bg-gradient-to-b from-[#080E24] via-[#050A18] to-[#030612]">
               <div className="space-y-4">
-                {/* Header inside screen */}
                 <div className="text-center space-y-1 border-b border-cyber-border/50 pb-3">
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyber-cyan/10 border border-cyber-cyan/30 text-cyber-cyan text-[10px] font-bold uppercase mb-1">
                     <Sparkles className="w-3 h-3" />
@@ -432,249 +349,164 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                   </p>
                 </div>
 
-                {/* Vault Selection if multiple vaults exist */}
-                {availableVaults.length > 1 && (
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-cyber-muted font-bold uppercase tracking-wider">
-                      Select Vault:
-                    </label>
-                    <select
-                      value={selectedVaultId}
-                      onChange={(e) => {
-                        setSelectedVaultId(e.target.value);
-                        setAuthError(null);
-                      }}
-                      className="w-full h-9 px-3 bg-cyber-bgSecondary border border-cyber-border rounded-lg text-xs font-mono text-white focus:outline-none focus:border-cyber-cyan"
-                    >
-                      {availableVaults.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.name} ({v.id.slice(0, 8)}...)
-                        </option>
-                      ))}
-                    </select>
+                {availableVaults.length === 0 ? (
+                  <div className="p-4 rounded-xl bg-cyber-bgSecondary border border-cyber-border text-center space-y-2 text-xs">
+                    <p className="text-white font-bold">No vaults found on this device.</p>
+                    <p className="text-cyber-muted text-[11px]">
+                      Create a new encrypted vault using Get Started to begin.
+                    </p>
                   </div>
-                )}
-
-                {/* Authentication Method Switcher Tabs (Only showing registered methods) */}
-                <div className="flex gap-1.5 p-1 bg-cyber-bgSecondary/90 rounded-xl border border-cyber-border">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveAuthTab('password');
-                      setAuthError(null);
-                    }}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                      activeAuthTab === 'password'
-                        ? 'bg-cyber-card text-cyber-cyan border border-cyber-cyan/30 shadow-cyber-sm'
-                        : 'text-cyber-muted hover:text-white'
-                    }`}
-                  >
-                    <Key className="w-3.5 h-3.5" />
-                    <span>Password</span>
-                  </button>
-
-                  {hasPin && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveAuthTab('pin');
-                        setAuthError(null);
-                      }}
-                      className={`flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                        activeAuthTab === 'pin'
-                          ? 'bg-cyber-card text-cyber-cyan border border-cyber-cyan/30 shadow-cyber-sm'
-                          : 'text-cyber-muted hover:text-white'
-                      }`}
-                    >
-                      <Lock className="w-3.5 h-3.5" />
-                      <span>6-PIN</span>
-                    </button>
-                  )}
-
-                  {hasBiometric && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveAuthTab('biometric');
-                        setAuthError(null);
-                      }}
-                      className={`flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                        activeAuthTab === 'biometric'
-                          ? 'bg-cyber-card text-cyber-cyan border border-cyber-cyan/30 shadow-cyber-sm'
-                          : 'text-cyber-muted hover:text-white'
-                      }`}
-                    >
-                      <Fingerprint className="w-3.5 h-3.5" />
-                      <span>Fingerprint</span>
-                    </button>
-                  )}
-
-                  {hasIris && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveAuthTab('iris');
-                        setAuthError(null);
-                      }}
-                      className={`flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                        activeAuthTab === 'iris'
-                          ? 'bg-cyber-card text-cyber-cyan border border-cyber-cyan/30 shadow-cyber-sm'
-                          : 'text-cyber-muted hover:text-white'
-                      }`}
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>Iris</span>
-                    </button>
-                  )}
-                </div>
-
-                {/* TAB 1: MASTER PASSWORD */}
-                {activeAuthTab === 'password' && (
-                  <form onSubmit={handlePasswordUnlock} className="space-y-3">
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-[11px]">
-                        <span className="text-cyber-muted uppercase font-bold">Master Password</span>
-                        <button
-                          type="button"
-                          onClick={() => setActiveAuthTab('recovery')}
-                          className="text-cyber-cyan hover:underline"
-                        >
-                          Lost password?
-                        </button>
-                      </div>
-                      <div className="relative">
-                        <input
-                          type={showPassword ? 'text' : 'password'}
-                          value={password}
+                ) : (
+                  <>
+                    {availableVaults.length > 1 && (
+                      <div className="space-y-1">
+                        <label className="text-[10px] text-cyber-muted font-bold uppercase tracking-wider">
+                          Select Vault:
+                        </label>
+                        <select
+                          value={selectedVaultId}
                           onChange={(e) => {
-                            setPassword(e.target.value);
+                            setSelectedVaultId(e.target.value);
                             setAuthError(null);
                           }}
-                          placeholder="Enter your master password..."
-                          required
-                          className="w-full h-10 px-3 pr-10 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs focus:border-cyber-cyan focus:outline-none"
-                          autoFocus
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-cyber-muted hover:text-white"
+                          className="w-full h-9 px-3 bg-cyber-bgSecondary border border-cyber-border rounded-lg text-xs font-mono text-white focus:outline-none focus:border-cyber-cyan"
                         >
-                          {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                        </button>
+                          {availableVaults.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.name} ({v.id.slice(0, 8)}...)
+                            </option>
+                          ))}
+                        </select>
                       </div>
-                    </div>
+                    )}
 
-                    <button
-                      type="submit"
-                      disabled={isUnlocking || !password}
-                      className="w-full h-11 rounded-xl bg-cyber-primary hover:bg-cyber-primary/80 disabled:opacity-50 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-cyber-sm transition-all"
-                    >
-                      {isUnlocking ? (
-                        <>
-                          <RefreshCw className="w-4 h-4 animate-spin" />
-                          <span>Deriving Argon2id Key...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Unlock className="w-4 h-4" />
-                          <span>Unlock Vault (KEK Unwrap)</span>
-                        </>
-                      )}
-                    </button>
-                  </form>
-                )}
-
-                {/* TAB 2: SIX-DIGIT PIN */}
-                {activeAuthTab === 'pin' && selectedVault?.pinAuth && (
-                  <div className="py-1">
-                    <PinKeypad
-                      onComplete={handlePinUnlock}
-                      disabled={isUnlocking}
-                      failedAttempts={selectedVault.pinAuth.failedAttempts || 0}
-                      maxAttempts={selectedVault.pinAuth.maxAttempts || 5}
-                      lockedUntil={selectedVault.pinAuth.lockedUntil || 0}
-                      title="Enter 6-Digit PIN"
-                      subtitle="Unwraps DEK with Argon2id PIN Envelope"
-                    />
-                  </div>
-                )}
-
-                {/* TAB 3: FINGERPRINT (WEBAUTHN) */}
-                {activeAuthTab === 'biometric' && (
-                  <div className="py-4 text-center space-y-4">
-                    <div className="relative w-20 h-20 mx-auto rounded-full bg-cyber-card border-2 border-cyber-cyan/40 flex items-center justify-center shadow-[0_0_25px_rgba(34,227,255,0.2)]">
-                      <Fingerprint className="w-10 h-10 text-cyber-cyan animate-pulse drop-shadow-[0_0_8px_#22E3FF]" />
-                    </div>
-                    <div>
-                      <div className="text-sm font-bold text-white uppercase">Platform Biometrics</div>
-                      <div className="text-[11px] text-cyber-muted mt-0.5">Windows Hello / Touch ID / Passkey</div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={isUnlocking}
-                      onClick={handleBiometricUnlock}
-                      className="w-full h-11 rounded-xl bg-cyber-primary hover:bg-cyber-primary/80 disabled:opacity-50 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-cyber transition-all"
-                    >
-                      <Fingerprint className="w-4 h-4" />
-                      <span>Authenticate Biometric Sensor</span>
-                    </button>
-                  </div>
-                )}
-
-                {/* TAB 4: IRIS SCANNER */}
-                {activeAuthTab === 'iris' && (
-                  <div className="py-4 text-center space-y-4">
-                    <div className="relative w-20 h-20 mx-auto rounded-full bg-cyber-card border-2 border-cyber-warning/40 flex items-center justify-center shadow-[0_0_25px_rgba(245,158,11,0.2)]">
-                      <Eye className="w-10 h-10 text-cyber-warning animate-pulse drop-shadow-[0_0_8px_#F59E0B]" />
-                    </div>
-                    <div>
-                      <div className="text-sm font-bold text-white uppercase">Iris Biometrics Station</div>
-                      <div className="text-[11px] text-cyber-muted mt-0.5">Optical pupil segmentation HUD</div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsIrisModalOpen(true)}
-                      className="w-full h-11 rounded-xl bg-cyber-elevated hover:bg-cyber-card border border-cyber-warning/40 text-cyber-warning font-bold text-xs flex items-center justify-center gap-2 shadow-cyber-sm transition-all"
-                    >
-                      <Eye className="w-4 h-4" />
-                      <span>Launch Optical Scanner HUD</span>
-                    </button>
-                  </div>
-                )}
-
-                {/* TAB 5: RECOVERY KEY */}
-                {activeAuthTab === 'recovery' && (
-                  <form onSubmit={handleRecoveryUnlock} className="space-y-3">
-                    <div className="flex justify-between text-[11px]">
-                      <span className="text-cyber-warning uppercase font-bold">Emergency Recovery Key</span>
+                    <div className="flex gap-1.5 p-1 bg-cyber-bgSecondary/90 rounded-xl border border-cyber-border">
                       <button
                         type="button"
-                        onClick={() => setActiveAuthTab('password')}
-                        className="text-cyber-cyan hover:underline"
+                        onClick={() => {
+                          setActiveAuthTab('password');
+                          setAuthError(null);
+                        }}
+                        className={`flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                          activeAuthTab === 'password'
+                            ? 'bg-cyber-card text-cyber-cyan border border-cyber-cyan/30 shadow-cyber-sm'
+                            : 'text-cyber-muted hover:text-white'
+                        }`}
                       >
-                        Use password
+                        <Key className="w-3.5 h-3.5" />
+                        <span>Master Password</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveAuthTab('recovery');
+                          setAuthError(null);
+                        }}
+                        className={`flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                          activeAuthTab === 'recovery'
+                            ? 'bg-cyber-card text-cyber-warning border border-cyber-warning/30 shadow-cyber-sm'
+                            : 'text-cyber-muted hover:text-white'
+                        }`}
+                      >
+                        <Shield className="w-3.5 h-3.5" />
+                        <span>Recovery Key</span>
                       </button>
                     </div>
-                    <textarea
-                      value={recoveryInput}
-                      onChange={(e) => {
-                        setRecoveryInput(e.target.value);
-                        setAuthError(null);
-                      }}
-                      placeholder="Paste 64-char hex or hyphenated recovery key..."
-                      rows={2}
-                      className="w-full p-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono focus:border-cyber-warning focus:outline-none resize-none"
-                    />
-                    <button
-                      type="submit"
-                      disabled={isUnlocking || !recoveryInput}
-                      className="w-full h-10 rounded-xl bg-cyber-warning hover:bg-cyber-warning/90 disabled:opacity-50 text-black font-bold text-xs flex items-center justify-center gap-2 shadow-cyber transition-all"
-                    >
-                      <Unlock className="w-4 h-4" />
-                      <span>Unwrap with Recovery Key</span>
-                    </button>
-                  </form>
+
+                    {activeAuthTab === 'password' && (
+                      <form onSubmit={handlePasswordUnlock} className="space-y-3">
+                        <div className="space-y-1">
+                          <div className="flex justify-between text-[11px]">
+                            <span className="text-cyber-muted uppercase font-bold">Master Password</span>
+                            <button
+                              type="button"
+                              onClick={() => setActiveAuthTab('recovery')}
+                              className="text-cyber-cyan hover:underline"
+                            >
+                              Lost password?
+                            </button>
+                          </div>
+                          <div className="relative">
+                            <input
+                              type={showPassword ? 'text' : 'password'}
+                              value={password}
+                              onChange={(e) => {
+                                setPassword(e.target.value);
+                                setAuthError(null);
+                              }}
+                              placeholder="Enter your master password..."
+                              required
+                              className="w-full h-10 px-3 pr-10 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs focus:border-cyber-cyan focus:outline-none"
+                              autoFocus
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword(!showPassword)}
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-cyber-muted hover:text-white"
+                            >
+                              {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            </button>
+                          </div>
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={isUnlocking || !password}
+                          className="w-full h-11 rounded-xl bg-cyber-primary hover:bg-cyber-primary/80 disabled:opacity-50 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-cyber-sm transition-all"
+                        >
+                          {isUnlocking ? (
+                            <>
+                              <RefreshCw className="w-4 h-4 animate-spin" />
+                              <span>Deriving Argon2id Key...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Unlock className="w-4 h-4" />
+                              <span>Unlock Vault (KEK Unwrap)</span>
+                            </>
+                          )}
+                        </button>
+                      </form>
+                    )}
+
+                    {activeAuthTab === 'recovery' && (
+                      <form onSubmit={handleRecoveryUnlock} className="space-y-3">
+                        <div className="flex justify-between text-[11px]">
+                          <span className="text-cyber-warning uppercase font-bold">Emergency Recovery Key</span>
+                          <button
+                            type="button"
+                            onClick={() => setActiveAuthTab('password')}
+                            className="text-cyber-cyan hover:underline"
+                          >
+                            Use password
+                          </button>
+                        </div>
+                        <textarea
+                          value={recoveryInput}
+                          onChange={(e) => {
+                            setRecoveryInput(e.target.value);
+                            setAuthError(null);
+                          }}
+                          placeholder="Paste 64-char hex or hyphenated recovery key..."
+                          rows={2}
+                          className="w-full p-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono focus:border-cyber-warning focus:outline-none resize-none"
+                        />
+                        <button
+                          type="submit"
+                          disabled={isUnlocking || !recoveryInput}
+                          className="w-full h-10 rounded-xl bg-cyber-warning hover:bg-cyber-warning/90 disabled:opacity-50 text-black font-bold text-xs flex items-center justify-center gap-2 shadow-cyber transition-all"
+                        >
+                          <Unlock className="w-4 h-4" />
+                          <span>Unwrap with Recovery Key</span>
+                        </button>
+                      </form>
+                    )}
+
+                    <p className="text-[10px] text-cyber-muted text-center">
+                      Zero-knowledge: losing both your Master Password and Recovery Key means your data cannot be recovered.
+                    </p>
+                  </>
                 )}
 
                 {authError && (
@@ -685,7 +517,6 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                 )}
               </div>
 
-              {/* Bottom Screen Bar */}
               <div className="pt-3 border-t border-cyber-border/40 flex items-center justify-between text-[10px] text-cyber-muted">
                 <span className="text-cyber-cyan">Protected by C11 libsodium</span>
                 <button
@@ -700,32 +531,16 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
           )}
         </div>
 
-        {/* LAPTOP KEYBOARD BASE & TRACKPAD (Only visible in Hero Mode) */}
         {!isEnteringLogin && (
           <div className="relative">
-            {/* Hinge bar */}
             <div className="h-3.5 sm:h-4 mx-8 sm:mx-14 bg-gradient-to-r from-[#0C152B] via-[#142347] to-[#0C152B] border-x border-cyber-cyan/30" />
-
-            {/* Laptop Base Deck */}
             <div className="h-10 sm:h-14 bg-gradient-to-b from-[#101C38] via-[#0C162D] to-[#060B17] rounded-b-2xl sm:rounded-b-3xl border-2 border-t-0 border-cyber-cyan/30 shadow-[0_15px_30px_rgba(0,0,0,0.8)] relative flex items-center justify-center">
-              {/* Recessed Trackpad */}
               <div className="w-24 sm:w-32 h-6 sm:h-8 rounded-lg bg-[#080E20] border border-cyber-border/60 shadow-inner" />
-
-              {/* Front Lip LED Glow Strip */}
               <div className="absolute bottom-1 inset-x-12 sm:inset-x-24 h-0.5 bg-gradient-to-r from-transparent via-cyber-cyan to-transparent shadow-[0_0_10px_#22E3FF]" />
             </div>
           </div>
         )}
       </motion.div>
-
-      {/* Iris Scanner Modal */}
-      <IrisScannerModal
-        isOpen={isIrisModalOpen}
-        onClose={() => setIsIrisModalOpen(false)}
-        onScanComplete={() => {
-          setIsIrisModalOpen(false);
-        }}
-      />
     </div>
   );
 };

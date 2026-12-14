@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { useVaultStore } from '../store/vaultStore';
 import { VaultForgeLogo } from '../components/common/VaultForgeLogo';
 import { CursorBackground } from '../components/visuals/CursorBackground';
 import { CyberLaptopHero } from '../components/visuals/CyberLaptopHero';
@@ -34,8 +33,6 @@ interface LandingPageProps {
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
-  const { availableVaults, setDemoMode, addRecord } = useVaultStore();
-
   const [isEnteringLogin, setIsEnteringLogin] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [demoMenuOpen, setDemoMenuOpen] = useState(false);
@@ -47,55 +44,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
-
-  const handleLaunchScenario = async (scenario: string) => {
-    setDemoMenuOpen(false);
-    await setDemoMode(true, scenario);
-
-    if (scenario === 'healthy') {
-      await useVaultStore.getState().createVault(
-        'Demo Enterprise Vault',
-        '#2F6BFF',
-        'MasterPassword123!',
-        { opslimit: 2, memlimit: 32 * 1024 * 1024 },
-        '482910'
-      );
-      await addRecord({
-        type: 'login',
-        title: 'Google Cloud Platform',
-        username: 'devops-lead@company.internal',
-        password: 'K8s#Secure99!_ProdClusterForge',
-        website: 'https://console.cloud.google.com',
-        category: 'Infrastructure',
-        tags: ['Production', 'Cloud'],
-        isFavorite: true,
-        isDeleted: false
-      });
-      await addRecord({
-        type: 'login',
-        title: 'GitHub Enterprise',
-        username: 'nahyan_crypto_dev',
-        password: 'GH-Token_99348!xAlphaBetaGamma',
-        website: 'https://github.com',
-        category: 'Development',
-        tags: ['Git', 'Code'],
-        isFavorite: true,
-        isDeleted: false
-      });
-      await addRecord({
-        type: 'api_key',
-        title: 'OpenAI Production API',
-        service: 'OpenAI GPT-4',
-        apiKey: 'sk-proj-7832849284920492849204820492',
-        category: 'AI Services',
-        tags: ['API', 'Production'],
-        isFavorite: false,
-        isDeleted: false
-      });
-    }
-
-    onNavigate('dashboard');
-  };
 
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
@@ -182,16 +130,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               {demoMenuOpen && (
                 <div className="absolute right-0 mt-2 w-56 rounded-xl bg-cyber-bgSecondary border border-cyber-cyan/40 p-2 shadow-cyber-glow text-xs space-y-1 z-50">
                   <div className="px-2 py-1 text-[10px] text-cyber-muted uppercase font-bold border-b border-cyber-border/60">
-                    Load Pre-Configured Sandbox
+                    Quick Launch
                   </div>
                   <button
-                    onClick={() => handleLaunchScenario('healthy')}
+                    onClick={() => {
+                      setDemoMenuOpen(false);
+                      onNavigate('create');
+                    }}
                     className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-cyber-primary/20 text-white font-bold transition-colors"
                   >
-                    Enterprise Vault (Healthy)
+                    Create Encrypted Vault
                   </button>
                   <button
-                    onClick={() => onNavigate('lab')}
+                    onClick={() => {
+                      setDemoMenuOpen(false);
+                      onNavigate('generator');
+                    }}
                     className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-cyber-violet/20 text-cyber-violet font-bold transition-colors"
                   >
                     Open Crypto Laboratory
@@ -276,7 +230,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             <CyberLaptopHero
               isEnteringLogin={isEnteringLogin}
               onCloseLogin={() => setIsEnteringLogin(false)}
-              onLoginSuccess={() => onNavigate('dashboard')}
+              onLoginSuccess={() => onNavigate('vault')}
               onOpenLogin={() => setIsEnteringLogin(true)}
             />
           </div>

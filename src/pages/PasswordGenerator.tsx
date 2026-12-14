@@ -107,8 +107,8 @@ export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate
     await addRecord({
       type: 'login',
       title: `Generated Credential (${new Date().toLocaleDateString()})`,
-      category: 'Generated',
-      username: 'user@service.internal',
+      category: '',
+      username: '',
       password: output,
       tags: ['Auto-Generated', mode],
       isFavorite: false,

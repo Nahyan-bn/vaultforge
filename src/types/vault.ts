@@ -64,6 +64,12 @@ export interface ApiKeyRecord extends BaseRecord {
 
 export type DecryptedRecord = LoginCredential | SecureNote | PaymentCard | ApiKeyRecord;
 
+export type NewRecordInput =
+  | Omit<LoginCredential, 'id' | 'vaultId' | 'createdAt' | 'updatedAt'>
+  | Omit<SecureNote, 'id' | 'vaultId' | 'createdAt' | 'updatedAt'>
+  | Omit<PaymentCard, 'id' | 'vaultId' | 'createdAt' | 'updatedAt'>
+  | Omit<ApiKeyRecord, 'id' | 'vaultId' | 'createdAt' | 'updatedAt'>;
+
 export interface HealthIssue {
   id: string;
   recordId: string;

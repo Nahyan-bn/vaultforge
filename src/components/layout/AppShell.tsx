@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Navbar } from './Navbar';
 import { Sidebar } from './Sidebar';
-import { TelemetryDrawer } from '../telemetry/TelemetryDrawer';
 import { useVaultStore } from '../../store/vaultStore';
 import { Menu, X, ShieldAlert } from 'lucide-react';
 
@@ -90,7 +89,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children, currentTab, onNavi
         <div className="flex-1 w-full">
           {children}
         </div>
-        <TelemetryDrawer />
       </div>
     );
   }
@@ -162,9 +160,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children, currentTab, onNavi
           </div>
         </main>
       </div>
-
-      {/* Realtime C-Engine Telemetry Drawer */}
-      <TelemetryDrawer />
     </div>
   );
 };

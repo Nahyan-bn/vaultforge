@@ -1,0 +1,223 @@
+{
+  "credentials": {
+    "masterPassword": "LegacyCompatPassword!2025",
+    "recoveryKeyHex": "36b7db52bc71a668edc8c2f86d12b7b2ca255fd3a7c329fb3eeb8a58c7547e59",
+    "pin": "482910"
+  },
+  "vaultMeta": {
+    "id": "vf_legacy_compat_001",
+    "name": "Legacy Compat Vault",
+    "color": "#2F6BFF",
+    "saltHex": "59032b23cfc520829a030c0a4e07fed4",
+    "kdfParams": {
+      "opslimit": 2,
+      "memlimit": 16777216,
+      "algorithm": 2
+    },
+    "primaryWrappedDek": {
+      "nonceHex": "ed00c840c8c4b71040ab350a0d63a3a506642f1d0a30d671",
+      "tagHex": "e5b92e6b547fffd3fc158f0f8f5114ee",
+      "cipherDekHex": "93ba11b707503e21c98d8939656b6cdc0c0567190bff259da3088263e00fd208"
+    },
+    "recoveryWrappedDek": {
+      "nonceHex": "ef4a14fd9f778dc0376237182037fe59a60c8a5cfe875e91",
+      "tagHex": "63e77b1a25631d107280392b522948ae",
+      "cipherDekHex": "6a74b9530e4afcfc813dcbf601576b2ba0df16d9bce7ce5a0d0738c3a5f22c80"
+    },
+    "pinAuth": {
+      "enabled": true,
+      "saltHex": "cc0c37331f88fd8ce4002083ca35f477",
+      "wrappedDek": {
+        "nonceHex": "f3354f9fa23d08dc9701eb511dd615ad366154771ea4663d",
+        "tagHex": "fa4e72386397db7f3ff7b9d6f5e27d82",
+        "cipherDekHex": "8d4408cadb3aaefeb62617593da3bda0d1937f3248fda1986c96c53c72d0b67f"
+      },
+      "kdfParams": {
+        "opslimit": 2,
+        "memlimit": 16777216,
+        "algorithm": 2
+      },
+      "failedAttempts": 0,
+      "lockedUntil": 0,
+      "maxAttempts": 5,
+      "updatedAt": 1778275382868
+    },
+    "irisAuth": {
+      "registered": true,
+      "driverType": "SIMULATED_DEMO_OPTICAL",
+      "hardwareConnected": false,
+      "registeredAt": 1778275382868
+    },
+    "govVerification": {
+      "status": "DEMO_VERIFIED",
+      "provider": "MOCK_UIDAI_AADHAAR",
+      "verificationId": "TXN_SANDBOX_LEGACY",
+      "maskedIdentifier": "•••• •••• 0123",
+      "holderCategory": "RESIDENT_INDIVIDUAL",
+      "verifiedAt": 1778275382868,
+      "certificateDigestHex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "consentTimestamp": 1778275382868,
+      "statutoryDisclaimerAcknowledged": true
+    },
+    "preferredAuthMethod": "pin",
+    "createdAt": 1778275382868,
+    "updatedAt": 1778275382868
+  },
+  "encryptedRecords": [
+    {
+      "id": "rec_legacy_1",
+      "vaultId": "vf_legacy_compat_001",
+      "type": "login",
+      "encryptedPayload": {
+        "nonceHex": "2f8bf45436d67b52bda41e380224f2835f44ff49cc8095ca",
+        "tagHex": "7e19c7353b1757f9095a6163dc8273e7",
+        "ciphertextHex": "63b513a21b86f46c683b835012d1747c8fa731e99e2275b61f7220cbf443f498233949bd812d4f2d7ed109a5a62349da95110cb64cb0fcd2eee649fba2f7cd47a5bb1757896b37dfb2c56978ba6bdbdd77105c89f48f7d9db5325eb9bd33dafb07e7a5ad1ced3b6c8ba0ed0f643686ce4c443cedba58a5a27a0139d000f3736b09a807d61cd70cd4b6cd663b71e4032457f5260ba2c9a2f9ad3bcd29c5d5f8cf26476e6bf65d48fa526874b821e7e54dc9db5f056388f33b7a7129de84686c2772fbd6692306680dd7a0830640f564041245c87f84c56ae90bd9473884fa11bb954838cd25ee1f8d7479e833f68327ce4aa1b88068e16abd356d84ed5bf23b9206e9ec4cdd4c3c1ab709b1f4a98d22307f2e5dc17c7ec6fe953b6b50d22cdaa6ae91af",
+        "adHex": "5641554c54464f5247455f5245434f52443a76665f6c65676163795f636f6d7061745f3030313a7265635f6c65676163795f31"
+      },
+      "createdAt": 1778275382868,
+      "updatedAt": 1778275382868,
+      "isDeleted": false,
+      "isFavorite": false,
+      "category": "General",
+      "digestHex": "8c65f03cb984342d7095cf1e6f9bfd698ed7d39c8dd901a002d92ee3fe02d2b0"
+    },
+    {
+      "id": "rec_legacy_2",
+      "vaultId": "vf_legacy_compat_001",
+      "type": "login",
+      "encryptedPayload": {
+        "nonceHex": "4be5352f2f01bba5c242d481b1813b4076bf6aab0411c279",
+        "tagHex": "8489dd9f6eaadd8ef68fe5b72b9c0024",
+        "ciphertextHex": "bbc42b24780a8637effd12126579fb45a88d3367f1958e93baa203484ed742f63069f10aad4f9bc63b299f13d184fa95d33c741958a7d098cb2c5bb85b6b727f9d9eda8364ea05ba99699ac704170178958042e3efef719caa86e3f2b012013c8896e0dfe16f53a762659b22a3c1efaab73b49101db260ce606a77cf8e718e2db39f07b7f8c816bdfc6b57de831065d343906ab65e138e5cc32c28d42a7f267bc2ff7eece99d61bf9212bd895d9d6653ddc491480803b782af24eda810943eb15b789f4a84812ad02adc3ce68b64a71e383603d560d17ffaa24df93762c90f31b96b65ad3cc3e0b393e72c9ab78fb2f22ec91a90d148a84d1a5d8033de4459d124a4bdebb60034baf018884bde8d03319e0a7eb5a7",
+        "adHex": "5641554c54464f5247455f5245434f52443a76665f6c65676163795f636f6d7061745f3030313a7265635f6c65676163795f32"
+      },
+      "createdAt": 1778275382868,
+      "updatedAt": 1778275382868,
+      "isDeleted": false,
+      "isFavorite": true,
+      "category": "Finance",
+      "digestHex": "b741aa78fc2071c2b7f8d98556a43010a33080311c18b659a337da00e396c4b0"
+    },
+    {
+      "id": "rec_legacy_3",
+      "vaultId": "vf_legacy_compat_001",
+      "type": "note",
+      "encryptedPayload": {
+        "nonceHex": "d384101c579b0905702c1c71e02cc814fb6da3bc1aba5fc0",
+        "tagHex": "3e17d6b7a4fa49948bdba2bfcc04d946",
+        "ciphertextHex": "04a10ef86570219569fa15e357784dda4f9baccd8bd621320ebf0448f7fbcaee80f029fbf431e5055ff40252841b7013f792211d6df673dbad2a5d4ca5caa7e35814021ef0cb87f7981f5ef0b0faf6db8aff6dd266c2d849aecb0e3bd847c1af5ee0b8d71d876b5ab2130d9fb6dbf87564f2154c2e2ed9febb609d4a9922f36437aa5d6e753fd4a1ee7725a433874a8ce1a7d2423689b3256cd289dfa140f8f6e94e773af98daee9c08e54c5605b0df52dff04f0b3c897d983484da4a163ff36a548dfaaad719b8eb99dda55728b1c7042c1485dda3f501df787",
+        "adHex": "5641554c54464f5247455f5245434f52443a76665f6c65676163795f636f6d7061745f3030313a7265635f6c65676163795f33"
+      },
+      "createdAt": 1778275382868,
+      "updatedAt": 1778275382868,
+      "isDeleted": false,
+      "isFavorite": false,
+      "category": "General",
+      "digestHex": "9c9e3b5b04dbeab3cec7dbcbcb660687de9c5397956faf1069e54ea3e9da3c16"
+    }
+  ],
+  "backupV1": {
+    "format": "VAULTFORGE_ENCRYPTED_BACKUP",
+    "version": "1.0",
+    "exportedAt": 1797283382868,
+    "vaultMeta": {
+      "name": "Legacy Compat Vault",
+      "color": "#2F6BFF",
+      "saltHex": "59032b23cfc520829a030c0a4e07fed4",
+      "kdfParams": {
+        "opslimit": 2,
+        "memlimit": 16777216,
+        "algorithm": 2
+      },
+      "primaryWrappedDek": {
+        "nonceHex": "ed00c840c8c4b71040ab350a0d63a3a506642f1d0a30d671",
+        "tagHex": "e5b92e6b547fffd3fc158f0f8f5114ee",
+        "cipherDekHex": "93ba11b707503e21c98d8939656b6cdc0c0567190bff259da3088263e00fd208"
+      },
+      "recoveryWrappedDek": {
+        "nonceHex": "ef4a14fd9f778dc0376237182037fe59a60c8a5cfe875e91",
+        "tagHex": "63e77b1a25631d107280392b522948ae",
+        "cipherDekHex": "6a74b9530e4afcfc813dcbf601576b2ba0df16d9bce7ce5a0d0738c3a5f22c80"
+      }
+    },
+    "encryptedRecords": [
+      {
+        "id": "rec_legacy_1",
+        "vaultId": "vf_legacy_compat_001",
+        "type": "login",
+        "encryptedPayload": {
+          "nonceHex": "2f8bf45436d67b52bda41e380224f2835f44ff49cc8095ca",
+          "tagHex": "7e19c7353b1757f9095a6163dc8273e7",
+          "ciphertextHex": "63b513a21b86f46c683b835012d1747c8fa731e99e2275b61f7220cbf443f498233949bd812d4f2d7ed109a5a62349da95110cb64cb0fcd2eee649fba2f7cd47a5bb1757896b37dfb2c56978ba6bdbdd77105c89f48f7d9db5325eb9bd33dafb07e7a5ad1ced3b6c8ba0ed0f643686ce4c443cedba58a5a27a0139d000f3736b09a807d61cd70cd4b6cd663b71e4032457f5260ba2c9a2f9ad3bcd29c5d5f8cf26476e6bf65d48fa526874b821e7e54dc9db5f056388f33b7a7129de84686c2772fbd6692306680dd7a0830640f564041245c87f84c56ae90bd9473884fa11bb954838cd25ee1f8d7479e833f68327ce4aa1b88068e16abd356d84ed5bf23b9206e9ec4cdd4c3c1ab709b1f4a98d22307f2e5dc17c7ec6fe953b6b50d22cdaa6ae91af",
+          "adHex": "5641554c54464f5247455f5245434f52443a76665f6c65676163795f636f6d7061745f3030313a7265635f6c65676163795f31"
+        },
+        "createdAt": 1778275382868,
+        "updatedAt": 1778275382868,
+        "isDeleted": false,
+        "isFavorite": false,
+        "category": "General",
+        "digestHex": "8c65f03cb984342d7095cf1e6f9bfd698ed7d39c8dd901a002d92ee3fe02d2b0"
+      },
+      {
+        "id": "rec_legacy_2",
+        "vaultId": "vf_legacy_compat_001",
+        "type": "login",
+        "encryptedPayload": {
+          "nonceHex": "4be5352f2f01bba5c242d481b1813b4076bf6aab0411c279",
+          "tagHex": "8489dd9f6eaadd8ef68fe5b72b9c0024",
+          "ciphertextHex": "bbc42b24780a8637effd12126579fb45a88d3367f1958e93baa203484ed742f63069f10aad4f9bc63b299f13d184fa95d33c741958a7d098cb2c5bb85b6b727f9d9eda8364ea05ba99699ac704170178958042e3efef719caa86e3f2b012013c8896e0dfe16f53a762659b22a3c1efaab73b49101db260ce606a77cf8e718e2db39f07b7f8c816bdfc6b57de831065d343906ab65e138e5cc32c28d42a7f267bc2ff7eece99d61bf9212bd895d9d6653ddc491480803b782af24eda810943eb15b789f4a84812ad02adc3ce68b64a71e383603d560d17ffaa24df93762c90f31b96b65ad3cc3e0b393e72c9ab78fb2f22ec91a90d148a84d1a5d8033de4459d124a4bdebb60034baf018884bde8d03319e0a7eb5a7",
+          "adHex": "5641554c54464f5247455f5245434f52443a76665f6c65676163795f636f6d7061745f3030313a7265635f6c65676163795f32"
+        },
+        "createdAt": 1778275382868,
+        "updatedAt": 1778275382868,
+        "isDeleted": false,
+        "isFavorite": true,
+        "category": "Finance",
+        "digestHex": "b741aa78fc2071c2b7f8d98556a43010a33080311c18b659a337da00e396c4b0"
+      },
+      {
+        "id": "rec_legacy_3",
+        "vaultId": "vf_legacy_compat_001",
+        "type": "note",
+        "encryptedPayload": {
+          "nonceHex": "d384101c579b0905702c1c71e02cc814fb6da3bc1aba5fc0",
+          "tagHex": "3e17d6b7a4fa49948bdba2bfcc04d946",
+          "ciphertextHex": "04a10ef86570219569fa15e357784dda4f9baccd8bd621320ebf0448f7fbcaee80f029fbf431e5055ff40252841b7013f792211d6df673dbad2a5d4ca5caa7e35814021ef0cb87f7981f5ef0b0faf6db8aff6dd266c2d849aecb0e3bd847c1af5ee0b8d71d876b5ab2130d9fb6dbf87564f2154c2e2ed9febb609d4a9922f36437aa5d6e753fd4a1ee7725a433874a8ce1a7d2423689b3256cd289dfa140f8f6e94e773af98daee9c08e54c5605b0df52dff04f0b3c897d983484da4a163ff36a548dfaaad719b8eb99dda55728b1c7042c1485dda3f501df787",
+          "adHex": "5641554c54464f5247455f5245434f52443a76665f6c65676163795f636f6d7061745f3030313a7265635f6c65676163795f33"
+        },
+        "createdAt": 1778275382868,
+        "updatedAt": 1778275382868,
+        "isDeleted": false,
+        "isFavorite": false,
+        "category": "General",
+        "digestHex": "9c9e3b5b04dbeab3cec7dbcbcb660687de9c5397956faf1069e54ea3e9da3c16"
+      }
+    ]
+  },
+  "emptyBackupV1": {
+    "format": "VAULTFORGE_ENCRYPTED_BACKUP",
+    "version": "1.0",
+    "exportedAt": 1797283382868,
+    "vaultMeta": {
+      "name": "Legacy Compat Vault",
+      "color": "#2F6BFF",
+      "saltHex": "59032b23cfc520829a030c0a4e07fed4",
+      "kdfParams": {
+        "opslimit": 2,
+        "memlimit": 16777216,
+        "algorithm": 2
+      },
+      "primaryWrappedDek": {
+        "nonceHex": "ed00c840c8c4b71040ab350a0d63a3a506642f1d0a30d671",
+        "tagHex": "e5b92e6b547fffd3fc158f0f8f5114ee",
+        "cipherDekHex": "93ba11b707503e21c98d8939656b6cdc0c0567190bff259da3088263e00fd208"
+      },
+      "recoveryWrappedDek": {
+        "nonceHex": "ef4a14fd9f778dc0376237182037fe59a60c8a5cfe875e91",
+        "tagHex": "63e77b1a25631d107280392b522948ae",
+        "cipherDekHex": "6a74b9530e4afcfc813dcbf601576b2ba0df16d9bce7ce5a0d0738c3a5f22c80"
+      }
+    },
+    "encryptedRecords": []
+  }
+}
