@@ -1,18 +1,24 @@
 /**
- * VAULTFORGE — Master Vault State Management (Stage 1 Compile-Safe Baseline)
+ * VAULTFORGE — Master Vault State Management
+ * Zero raw DEK/KEK material stored in main-thread state.
+ * All encryption, decryption, wrapping, and backup re-sealing run inside the isolated worker.
  */
 
 import { create } from 'zustand';
 import { cryptoBridge } from '../crypto/bridge';
+import type { BackupPackage, KdfParams } from '../crypto/types';
 import {
   storageManager,
+  DEFAULT_PREFERENCES,
   type VaultMetadata,
   type EncryptedRecordRow,
   type AuditEventRow,
   type VaultPreferences
 } from '../storage/indexedDb';
-import type { DecryptedRecord, NewRecordInput, VaultAnalytics } from '../types/vault';
+import type { DecryptedRecord, NewRecordInput, VaultAnalytics, VaultCategory } from '../types/vault';
 import { analyzeVaultHealth } from '../utils/securityAnalysis';
+import { clearClipboardNow } from '../utils/clipboardManager';
+import { broadcastForceLock, subscribeForceLock } from '../utils/crossTabSync';
 
 function generateCsprngId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -23,18 +29,27 @@ function generateCsprngId(prefix: string): string {
   return `${prefix}_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
 }
 
+const rotatingVaults = new Set<string>();
+
+function assertNotRotating(vaultId: string) {
+  if (rotatingVaults.has(vaultId) || storageManager.isVaultRotating(vaultId)) {
+    throw new Error('ROTATION_IN_PROGRESS: Vault write blocked while master password rotation is in progress.');
+  }
+}
+
 interface VaultState {
   availableVaults: VaultMetadata[];
   activeVault: VaultMetadata | null;
   isUnlocked: boolean;
-  activeDekHex: string | null;
   records: DecryptedRecord[];
+  categories: VaultCategory[];
   analytics: VaultAnalytics;
   auditEvents: AuditEventRow[];
   preferences: VaultPreferences;
   lastActivity: number;
   autoLockRemainingSeconds: number;
   isLoading: boolean;
+  isRotatingPassword: boolean;
   errorMessage: string | null;
 
   refreshVaults: () => Promise<void>;
@@ -42,7 +57,7 @@ interface VaultState {
     name: string,
     color: string,
     masterPassword: string,
-    customKdfParams?: { opslimit: number; memlimit: number }
+    customKdfParams?: Partial<KdfParams>
   ) => Promise<{ recoveryKeyHex: string; vaultId: string }>;
   unlockVault: (vaultId: string, masterPassword: string) => Promise<boolean>;
   unlockWithRecoveryKey: (vaultId: string, recoveryKeyHex: string) => Promise<boolean>;
@@ -53,7 +68,19 @@ interface VaultState {
   updateRecord: (record: DecryptedRecord) => Promise<void>;
   deleteRecord: (id: string, permanent?: boolean) => Promise<void>;
   restoreRecord: (id: string) => Promise<void>;
-  changeMasterPassword: (currentPassword: string, newPassword: string) => Promise<boolean>;
+  addCategory: (name: string, color: string) => Promise<VaultCategory>;
+  updateCategory: (id: string, updates: Partial<Pick<VaultCategory, 'name' | 'color'>>) => Promise<void>;
+  deleteCategory: (id: string) => Promise<void>;
+  importBackup: (
+    backupPackage: BackupPackage,
+    credentials: { password?: string; recoveryKeyHex?: string }
+  ) => Promise<{ importedCount: number; categoriesMerged: number }>;
+  exportBackupPackage: () => Promise<BackupPackage>;
+  changeMasterPassword: (
+    currentPassword: string,
+    newPassword: string,
+    customKdfParams?: Partial<KdfParams>
+  ) => Promise<boolean>;
   logAudit: (
     category: AuditEventRow['category'],
     severity: AuditEventRow['severity'],
@@ -67,24 +94,20 @@ export const useVaultStore = create<VaultState>((set, get) => ({
   availableVaults: [],
   activeVault: null,
   isUnlocked: false,
-  activeDekHex: null,
   records: [],
+  categories: [],
   analytics: analyzeVaultHealth([], 180),
   auditEvents: [],
-  preferences: {
-    autoLockMinutes: 10,
-    clipboardClearSeconds: 30,
-    lowGraphicsMode: false,
-    passwordAgeThresholdDays: 180
-  },
+  preferences: DEFAULT_PREFERENCES,
   lastActivity: Date.now(),
-  autoLockRemainingSeconds: 600,
+  autoLockRemainingSeconds: DEFAULT_PREFERENCES.autoLockMinutes * 60,
   isLoading: false,
+  isRotatingPassword: false,
   errorMessage: null,
 
   refreshVaults: async () => {
     try {
-      const vaults = await storageManager.getAllVaults(false);
+      const vaults = await storageManager.getAllVaults();
       const prefs = await storageManager.getPreferences();
       set({ availableVaults: vaults, preferences: prefs });
     } catch (e: any) {
@@ -96,51 +119,31 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     set({ isLoading: true, errorMessage: null });
     try {
       await cryptoBridge.init();
-      const defaultKdf = await cryptoBridge.calibrateKdf();
-      const kdfParams = {
-        opslimit: customKdfParams?.opslimit || defaultKdf.opslimit,
-        memlimit: customKdfParams?.memlimit || defaultKdf.memlimit,
-        algorithm: defaultKdf.algorithm
-      };
-
-      const saltGen = await cryptoBridge.generateDek();
-      const saltHex = saltGen.dekHex.slice(0, 32);
-
-      const { kekHex } = await cryptoBridge.deriveKek(masterPassword, saltHex, kdfParams);
-      const { dekHex } = await cryptoBridge.generateDek();
-      const { wrapped: primaryWrappedDek } = await cryptoBridge.wrapKey(dekHex, kekHex);
-
-      const recoverySecretGen = await cryptoBridge.generateDek();
-      const recoveryKeyHex = recoverySecretGen.dekHex;
-      const { hashHex: recoveryKekHex } = await cryptoBridge.hashDigest(
-        `VF_RECOVERY_KEY_DERIVATION:${recoveryKeyHex}`
-      );
-      const { wrapped: recoveryWrappedDek } = await cryptoBridge.wrapKey(
-        dekHex,
-        recoveryKekHex,
-        'VAULTFORGE_RECOVERY_ENVELOPE_V1'
-      );
-
+      const calibrated = customKdfParams ? customKdfParams : await cryptoBridge.calibrateKdf();
       const now = Date.now();
       const vaultId = generateCsprngId('vf');
+
+      const created = await cryptoBridge.createVault(vaultId, masterPassword, calibrated);
 
       const newVault: VaultMetadata = {
         id: vaultId,
         name,
         color,
-        saltHex,
-        kdfParams,
-        primaryWrappedDek,
-        recoveryWrappedDek,
+        saltHex: created.saltHex,
+        kdfParams: created.kdfParams,
+        primaryWrappedDek: created.primaryWrappedDek,
+        recoveryWrappedDek: created.recoveryWrappedDek,
         preferredAuthMethod: 'password',
         createdAt: now,
         updatedAt: now
       };
 
-      await storageManager.saveVaultMetadata(newVault, false);
+      await storageManager.saveVaultMetadata(newVault);
 
       const genesisHash = '0000000000000000000000000000000000000000000000000000000000000000';
-      const eventDesc = `Vault "${name}" created with Argon2id`;
+      const eventDesc = `Vault "${name}" created with Argon2id (m=${Math.round(
+        created.kdfParams.memlimit / 1024 / 1024
+      )}MB, t=${created.kdfParams.opslimit})`;
       const { hashHex: currHash } = await cryptoBridge.hashDigest(`${genesisHash}:${eventDesc}:${now}`);
 
       const auditEvent: AuditEventRow = {
@@ -153,13 +156,13 @@ export const useVaultStore = create<VaultState>((set, get) => ({
         prevHash: genesisHash,
         currHash
       };
-      await storageManager.logAuditEvent(auditEvent, false);
+      await storageManager.logAuditEvent(auditEvent);
 
       set({
         activeVault: newVault,
         isUnlocked: true,
-        activeDekHex: dekHex,
         records: [],
+        categories: [],
         analytics: analyzeVaultHealth([], get().preferences.passwordAgeThresholdDays),
         auditEvents: [auditEvent],
         isLoading: false,
@@ -168,7 +171,7 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       });
 
       await get().refreshVaults();
-      return { recoveryKeyHex, vaultId };
+      return { recoveryKeyHex: created.recoveryKeyHex, vaultId };
     } catch (e: any) {
       set({ isLoading: false, errorMessage: e?.message || 'Failed to create vault' });
       throw e;
@@ -179,57 +182,40 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     set({ isLoading: true, errorMessage: null });
     try {
       await cryptoBridge.init();
-      const rawVault = await storageManager.getVaultMetadata(vaultId, false);
+      const rawVault = await storageManager.getVaultMetadata(vaultId);
       if (!rawVault) throw new Error('Vault not found on this device');
 
-      const { kekHex } = await cryptoBridge.deriveKek(masterPassword, rawVault.saltHex, rawVault.kdfParams);
-      let dekHex: string;
+      const encryptedRows = await storageManager.getEncryptedRecords(vaultId);
+      let unlockedResult;
       try {
-        const unwrapped = await cryptoBridge.unwrapKey(rawVault.primaryWrappedDek, kekHex);
-        dekHex = unwrapped.dekHex;
+        unlockedResult = await cryptoBridge.unlockWithPassword(
+          vaultId,
+          rawVault.saltHex,
+          rawVault.kdfParams,
+          rawVault.primaryWrappedDek,
+          masterPassword,
+          encryptedRows
+        );
       } catch {
         set({ isLoading: false, errorMessage: 'Invalid master password or corrupted envelope' });
         return false;
       }
 
-      // Strip any legacy PIN/Iris/Gov-ID/Biometric fields after successful Master Password unlock
-      const vault: VaultMetadata = {
-        id: rawVault.id,
-        name: rawVault.name,
-        color: rawVault.color,
-        saltHex: rawVault.saltHex,
-        kdfParams: rawVault.kdfParams,
-        primaryWrappedDek: rawVault.primaryWrappedDek,
-        recoveryWrappedDek: rawVault.recoveryWrappedDek,
-        createdAt: rawVault.createdAt,
-        updatedAt: rawVault.updatedAt,
-        preferredAuthMethod: 'password'
-      };
-      const rawAny = rawVault as unknown as Record<string, unknown>;
-      if ('pinAuth' in rawAny || 'irisConfig' in rawAny || 'irisAuth' in rawAny || 'govVerification' in rawAny || 'biometricAuth' in rawAny) {
-        await storageManager.saveVaultMetadata(vault, false);
-      }
+      // Strip any legacy PIN / Iris / Gov-ID / WebAuthn fields after successful Master Password unlock
+      const cleanedVault =
+        (await storageManager.stripLegacyMetadataAtomic(vaultId, rawVault.saltHex)) || rawVault;
 
-      const encryptedRows = await storageManager.getEncryptedRecords(vaultId, false);
-      const decryptedRecords: DecryptedRecord[] = [];
-
-      for (const row of encryptedRows) {
-        try {
-          const { plaintext } = await cryptoBridge.openRecord(row.encryptedPayload, dekHex);
-          decryptedRecords.push(JSON.parse(plaintext));
-        } catch (decryptErr) {
-          console.error(`Record ${row.id} failed AEAD authentication:`, decryptErr);
-        }
-      }
-
-      const auditEvents = await storageManager.getAuditEvents(vaultId, false);
-      const analytics = analyzeVaultHealth(decryptedRecords, get().preferences.passwordAgeThresholdDays);
+      const auditEvents = await storageManager.getAuditEvents(vaultId);
+      const analytics = analyzeVaultHealth(
+        unlockedResult.records,
+        get().preferences.passwordAgeThresholdDays
+      );
 
       set({
-        activeVault: vault,
+        activeVault: cleanedVault,
         isUnlocked: true,
-        activeDekHex: dekHex,
-        records: decryptedRecords,
+        records: unlockedResult.records,
+        categories: unlockedResult.categories,
         analytics,
         auditEvents,
         isLoading: false,
@@ -237,7 +223,8 @@ export const useVaultStore = create<VaultState>((set, get) => ({
         autoLockRemainingSeconds: get().preferences.autoLockMinutes * 60
       });
 
-      await get().logAudit('AUTH', 'INFO', `Vault "${vault.name}" unlocked`);
+      await get().refreshVaults();
+      await get().logAudit('AUTH', 'INFO', `Vault "${cleanedVault.name}" unlocked`);
       return true;
     } catch (e: any) {
       set({ isLoading: false, errorMessage: e?.message || 'Authentication error' });
@@ -249,38 +236,38 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     set({ isLoading: true, errorMessage: null });
     try {
       await cryptoBridge.init();
-      const vault = await storageManager.getVaultMetadata(vaultId, false);
-      if (!vault) throw new Error('Vault metadata not found');
+      const rawVault = await storageManager.getVaultMetadata(vaultId);
+      if (!rawVault) throw new Error('Vault metadata not found');
 
-      const { hashHex: recoveryKekHex } = await cryptoBridge.hashDigest(
-        `VF_RECOVERY_KEY_DERIVATION:${recoveryKeyHex.trim()}`
-      );
-      const { dekHex } = await cryptoBridge.unwrapKey(
-        vault.recoveryWrappedDek,
-        recoveryKekHex,
-        'VAULTFORGE_RECOVERY_ENVELOPE_V1'
-      );
-
-      const encryptedRows = await storageManager.getEncryptedRecords(vaultId, false);
-      const decryptedRecords: DecryptedRecord[] = [];
-
-      for (const row of encryptedRows) {
-        try {
-          const { plaintext } = await cryptoBridge.openRecord(row.encryptedPayload, dekHex);
-          decryptedRecords.push(JSON.parse(plaintext));
-        } catch (e) {
-          console.error(e);
-        }
+      const encryptedRows = await storageManager.getEncryptedRecords(vaultId);
+      let unlockedResult;
+      try {
+        unlockedResult = await cryptoBridge.unlockWithRecovery(
+          vaultId,
+          rawVault.saltHex,
+          rawVault.recoveryWrappedDek,
+          recoveryKeyHex,
+          encryptedRows
+        );
+      } catch {
+        set({ isLoading: false, errorMessage: 'Invalid emergency recovery key' });
+        return false;
       }
 
-      const auditEvents = await storageManager.getAuditEvents(vaultId, false);
-      const analytics = analyzeVaultHealth(decryptedRecords, get().preferences.passwordAgeThresholdDays);
+      const cleanedVault =
+        (await storageManager.stripLegacyMetadataAtomic(vaultId, rawVault.saltHex)) || rawVault;
+
+      const auditEvents = await storageManager.getAuditEvents(vaultId);
+      const analytics = analyzeVaultHealth(
+        unlockedResult.records,
+        get().preferences.passwordAgeThresholdDays
+      );
 
       set({
-        activeVault: vault,
+        activeVault: cleanedVault,
         isUnlocked: true,
-        activeDekHex: dekHex,
-        records: decryptedRecords,
+        records: unlockedResult.records,
+        categories: unlockedResult.categories,
         analytics,
         auditEvents,
         isLoading: false,
@@ -297,31 +284,27 @@ export const useVaultStore = create<VaultState>((set, get) => ({
   },
 
   lockVault: async () => {
-    await cryptoBridge.panicLock();
+    await cryptoBridge.lockSession();
     set({
       isUnlocked: false,
-      activeDekHex: null,
       records: [],
+      categories: [],
       analytics: analyzeVaultHealth([], get().preferences.passwordAgeThresholdDays),
-      activeVault: null
+      activeVault: null,
+      autoLockRemainingSeconds: 0
     });
   },
 
   panicLock: async () => {
     await cryptoBridge.panicLock();
-    try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText('');
-      }
-    } catch {
-      // Best-effort clear
-    }
+    await clearClipboardNow();
     set({
       isUnlocked: false,
-      activeDekHex: null,
       records: [],
+      categories: [],
       analytics: analyzeVaultHealth([], get().preferences.passwordAgeThresholdDays),
-      activeVault: null
+      activeVault: null,
+      autoLockRemainingSeconds: 0
     });
   },
 
@@ -333,23 +316,31 @@ export const useVaultStore = create<VaultState>((set, get) => ({
   },
 
   addRecord: async (recordData) => {
-    const { activeVault, activeDekHex, records } = get();
-    if (!activeVault || !activeDekHex) throw new Error('Vault is locked');
+    const { activeVault, isUnlocked, records } = get();
+    if (!activeVault || !isUnlocked) throw new Error('Vault is locked');
+    assertNotRotating(activeVault.id);
 
     const now = Date.now();
     const id = generateCsprngId('rec');
+    const fav = Boolean(recordData.isFavorite ?? recordData.favorite ?? false);
+
     const fullRecord: DecryptedRecord = {
       ...recordData,
       id,
       vaultId: activeVault.id,
+      isFavorite: fav,
+      favorite: fav,
       createdAt: now,
-      updatedAt: now
+      updatedAt: now,
+      ...(recordData.type === 'login' ? { passwordUpdatedAt: now } : {})
     } as DecryptedRecord;
 
-    const plaintext = JSON.stringify(fullRecord);
-    const ad = `VAULTFORGE_RECORD:${activeVault.id}:${id}`;
-    const { payload } = await cryptoBridge.sealRecord(plaintext, activeDekHex, ad);
-    const { hashHex: digestHex } = await cryptoBridge.hashDigest(payload.ciphertextHex);
+    const { payload, digestHex } = await cryptoBridge.sealRecord(
+      activeVault.id,
+      activeVault.saltHex,
+      id,
+      JSON.stringify(fullRecord)
+    );
 
     const row: EncryptedRecordRow = {
       id,
@@ -358,30 +349,57 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       encryptedPayload: payload,
       createdAt: now,
       updatedAt: now,
-      isDeleted: false,
-      isFavorite: fullRecord.isFavorite || false,
-      category: fullRecord.category || 'General',
+      isDeleted: Boolean(fullRecord.isDeleted),
+      isFavorite: fav,
+      category: fullRecord.category || '',
       digestHex
     };
 
-    await storageManager.saveEncryptedRecord(row, false);
+    assertNotRotating(activeVault.id);
+    await storageManager.saveRecordsAtomic(activeVault.id, activeVault.saltHex, [row]);
+
     const updatedRecords = [...records, fullRecord];
     set({
       records: updatedRecords,
       analytics: analyzeVaultHealth(updatedRecords, get().preferences.passwordAgeThresholdDays)
     });
+    await get().logAudit('RECORD', 'INFO', `Created ${fullRecord.type} item "${fullRecord.title}"`, id);
   },
 
   updateRecord: async (updatedRecord) => {
-    const { activeVault, activeDekHex, records } = get();
-    if (!activeVault || !activeDekHex) throw new Error('Vault is locked');
+    const { activeVault, isUnlocked, records } = get();
+    if (!activeVault || !isUnlocked) throw new Error('Vault is locked');
+    assertNotRotating(activeVault.id);
 
+    const existing = records.find((r) => r.id === updatedRecord.id);
     const now = Date.now();
-    const modifiedRecord = { ...updatedRecord, updatedAt: now };
-    const plaintext = JSON.stringify(modifiedRecord);
-    const ad = `VAULTFORGE_RECORD:${activeVault.id}:${modifiedRecord.id}`;
-    const { payload } = await cryptoBridge.sealRecord(plaintext, activeDekHex, ad);
-    const { hashHex: digestHex } = await cryptoBridge.hashDigest(payload.ciphertextHex);
+    const fav = Boolean(updatedRecord.isFavorite ?? updatedRecord.favorite ?? false);
+
+    let passwordUpdatedAt = updatedRecord.passwordUpdatedAt;
+    if (updatedRecord.type === 'login') {
+      const priorPasswordTs =
+        existing?.passwordUpdatedAt ?? existing?.updatedAt ?? existing?.createdAt ?? now;
+      const passwordChanged =
+        existing && existing.type === 'login'
+          ? existing.password !== updatedRecord.password
+          : true;
+      passwordUpdatedAt = passwordChanged ? now : priorPasswordTs;
+    }
+
+    const modifiedRecord: DecryptedRecord = {
+      ...updatedRecord,
+      isFavorite: fav,
+      favorite: fav,
+      updatedAt: now,
+      ...(updatedRecord.type === 'login' ? { passwordUpdatedAt } : {})
+    } as DecryptedRecord;
+
+    const { payload, digestHex } = await cryptoBridge.sealRecord(
+      activeVault.id,
+      activeVault.saltHex,
+      modifiedRecord.id,
+      JSON.stringify(modifiedRecord)
+    );
 
     const row: EncryptedRecordRow = {
       id: modifiedRecord.id,
@@ -390,32 +408,39 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       encryptedPayload: payload,
       createdAt: modifiedRecord.createdAt,
       updatedAt: now,
-      isDeleted: modifiedRecord.isDeleted,
-      isFavorite: modifiedRecord.isFavorite,
-      category: modifiedRecord.category || 'General',
+      isDeleted: Boolean(modifiedRecord.isDeleted),
+      isFavorite: fav,
+      category: modifiedRecord.category || '',
       digestHex
     };
 
-    await storageManager.saveEncryptedRecord(row, false);
+    assertNotRotating(activeVault.id);
+    await storageManager.saveRecordsAtomic(activeVault.id, activeVault.saltHex, [row]);
+
     const updatedList = records.map((r) => (r.id === modifiedRecord.id ? modifiedRecord : r));
     set({
       records: updatedList,
       analytics: analyzeVaultHealth(updatedList, get().preferences.passwordAgeThresholdDays)
     });
+    await get().logAudit('RECORD', 'INFO', `Updated item "${modifiedRecord.title}"`, modifiedRecord.id);
   },
 
   deleteRecord: async (id, permanent = false) => {
-    const { records } = get();
+    const { activeVault, isUnlocked, records } = get();
+    if (!activeVault || !isUnlocked) throw new Error('Vault is locked');
+    assertNotRotating(activeVault.id);
+
     const target = records.find((r) => r.id === id);
     if (!target) return;
 
     if (permanent) {
-      await storageManager.deleteEncryptedRecord(id, false);
+      await storageManager.deleteEncryptedRecordAtomic(activeVault.id, activeVault.saltHex, id);
       const filtered = records.filter((r) => r.id !== id);
       set({
         records: filtered,
         analytics: analyzeVaultHealth(filtered, get().preferences.passwordAgeThresholdDays)
       });
+      await get().logAudit('RECORD', 'WARNING', `Permanently deleted item "${target.title}"`, id);
     } else {
       await get().updateRecord({ ...target, isDeleted: true });
     }
@@ -428,36 +453,186 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     await get().updateRecord({ ...target, isDeleted: false });
   },
 
-  changeMasterPassword: async (currentPassword, newPassword) => {
-    const { activeVault, activeDekHex } = get();
-    if (!activeVault || !activeDekHex) return false;
+  addCategory: async (name, color) => {
+    const { activeVault, isUnlocked, categories } = get();
+    if (!activeVault || !isUnlocked) throw new Error('Vault is locked');
+    assertNotRotating(activeVault.id);
 
-    try {
-      const { kekHex: currentKek } = await cryptoBridge.deriveKek(
-        currentPassword,
-        activeVault.saltHex,
-        activeVault.kdfParams
-      );
-      await cryptoBridge.unwrapKey(activeVault.primaryWrappedDek, currentKek);
-    } catch {
-      return false;
+    const trimmed = name.trim();
+    if (!trimmed) throw new Error('Category name cannot be empty');
+
+    const newCat: VaultCategory = {
+      id: generateCsprngId('cat'),
+      name: trimmed,
+      color: color || '#22E3FF'
+    };
+    const nextCategories = [...categories, newCat];
+    await persistCategoriesRecord(activeVault, nextCategories);
+    set({ categories: nextCategories });
+    return newCat;
+  },
+
+  updateCategory: async (id, updates) => {
+    const { activeVault, isUnlocked, categories } = get();
+    if (!activeVault || !isUnlocked) throw new Error('Vault is locked');
+    assertNotRotating(activeVault.id);
+
+    const nextCategories = categories.map((c) =>
+      c.id === id
+        ? {
+            ...c,
+            ...(updates.name !== undefined ? { name: updates.name.trim() || c.name } : {}),
+            ...(updates.color !== undefined ? { color: updates.color } : {})
+          }
+        : c
+    );
+    await persistCategoriesRecord(activeVault, nextCategories);
+    set({ categories: nextCategories });
+  },
+
+  deleteCategory: async (id) => {
+    const { activeVault, isUnlocked, categories } = get();
+    if (!activeVault || !isUnlocked) throw new Error('Vault is locked');
+    assertNotRotating(activeVault.id);
+
+    // Deleting a category NEVER deletes its items; items stay intact and become uncategorized.
+    const nextCategories = categories.filter((c) => c.id !== id);
+    await persistCategoriesRecord(activeVault, nextCategories);
+    set({ categories: nextCategories });
+  },
+
+  importBackup: async (backupPackage, credentials) => {
+    const { activeVault, isUnlocked, categories, records } = get();
+    if (!activeVault || !isUnlocked) throw new Error('Vault is locked');
+    assertNotRotating(activeVault.id);
+
+    const result = await cryptoBridge.importBackup(
+      activeVault.id,
+      activeVault.saltHex,
+      backupPackage,
+      {
+        password: credentials.password,
+        recoveryKeyHex: credentials.recoveryKeyHex,
+        existingCategories: categories
+      }
+    );
+
+    const rowsToPersist: EncryptedRecordRow[] = [...result.sealedRows];
+    if (result.categoriesRow) {
+      rowsToPersist.push(result.categoriesRow);
     }
 
-    const saltGen = await cryptoBridge.generateDek();
-    const newSaltHex = saltGen.dekHex.slice(0, 32);
-    const { kekHex: newKekHex } = await cryptoBridge.deriveKek(newPassword, newSaltHex, activeVault.kdfParams);
-    const { wrapped: newWrappedDek } = await cryptoBridge.wrapKey(activeDekHex, newKekHex);
+    assertNotRotating(activeVault.id);
+    if (rowsToPersist.length > 0) {
+      await storageManager.saveRecordsAtomic(activeVault.id, activeVault.saltHex, rowsToPersist);
+    }
 
-    const updatedVault: VaultMetadata = {
-      ...activeVault,
-      saltHex: newSaltHex,
-      primaryWrappedDek: newWrappedDek,
-      updatedAt: Date.now()
+    const nextRecords = [...records, ...result.decryptedItems];
+    const nextCategories = result.categoriesRow ? result.mergedCategories : categories;
+
+    set({
+      records: nextRecords,
+      categories: nextCategories,
+      analytics: analyzeVaultHealth(nextRecords, get().preferences.passwordAgeThresholdDays)
+    });
+
+    await get().logAudit(
+      'BACKUP',
+      'INFO',
+      `Imported ${result.decryptedItems.length} encrypted records cleanly`
+    );
+
+    return {
+      importedCount: result.decryptedItems.length,
+      categoriesMerged: result.categoriesRow ? result.mergedCategories.length - categories.length : 0
+    };
+  },
+
+  exportBackupPackage: async () => {
+    const { activeVault, isUnlocked } = get();
+    if (!activeVault || !isUnlocked) throw new Error('Vault is locked');
+
+    const encryptedRows = await storageManager.getEncryptedRecords(activeVault.id);
+    const pkg: BackupPackage = {
+      format: 'VAULTFORGE_ENCRYPTED_BACKUP',
+      version: '1.1',
+      exportedAt: Date.now(),
+      vaultMeta: {
+        vaultId: activeVault.id,
+        name: activeVault.name,
+        color: activeVault.color,
+        saltHex: activeVault.saltHex,
+        kdfParams: activeVault.kdfParams,
+        primaryWrappedDek: activeVault.primaryWrappedDek,
+        recoveryWrappedDek: activeVault.recoveryWrappedDek
+      },
+      encryptedRecords: encryptedRows
     };
 
-    await storageManager.saveVaultMetadata(updatedVault, false);
-    set({ activeVault: updatedVault });
-    return true;
+    await get().logAudit(
+      'BACKUP',
+      'INFO',
+      `Exported encrypted .vfvault backup (${encryptedRows.length} records)`
+    );
+
+    return pkg;
+  },
+
+  changeMasterPassword: async (currentPassword, newPassword, customKdfParams) => {
+    const { activeVault, isUnlocked } = get();
+    if (!activeVault || !isUnlocked) return false;
+
+    const oldSaltHex = activeVault.saltHex;
+    rotatingVaults.add(activeVault.id);
+    set({ isRotatingPassword: true, errorMessage: null });
+
+    try {
+      // 1. Verify current password & re-wrap DEK inside worker (does NOT re-encrypt items)
+      const rotated = await cryptoBridge.rewrapDek(
+        activeVault.id,
+        oldSaltHex,
+        activeVault.kdfParams,
+        activeVault.primaryWrappedDek,
+        currentPassword,
+        newPassword,
+        customKdfParams
+      );
+
+      // 2. Commit new saltHex, kdfParams, primaryWrappedDek, updatedAt in a single atomic IDB transaction
+      const updatedVault = await storageManager.rotateMasterPasswordAtomic(
+        activeVault.id,
+        oldSaltHex,
+        {
+          newSaltHex: rotated.newSaltHex,
+          newKdfParams: rotated.newKdfParams,
+          newPrimaryWrappedDek: rotated.newPrimaryWrappedDek,
+          updatedAt: Date.now()
+        }
+      );
+
+      // 3. Advance worker session salt to match committed IDB metadata
+      await cryptoBridge.commitSessionSalt(activeVault.id, oldSaltHex, updatedVault.saltHex);
+
+      // 4. Broadcast cross-tab force-lock so all other open tabs wipe memory immediately
+      broadcastForceLock(activeVault.id, updatedVault.saltHex);
+
+      set({ activeVault: updatedVault, isRotatingPassword: false });
+      await get().refreshVaults();
+      await get().logAudit(
+        'VAULT',
+        'WARNING',
+        'Master password updated and DEK envelope re-wrapped with fresh salt'
+      );
+      return true;
+    } catch (e: any) {
+      set({
+        isRotatingPassword: false,
+        errorMessage: e?.message || 'Failed to update master password'
+      });
+      return false;
+    } finally {
+      rotatingVaults.delete(activeVault.id);
+    }
   },
 
   logAudit: async (category, severity, description, sanitizedTargetId) => {
@@ -469,7 +644,9 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       auditEvents.length > 0
         ? auditEvents[0].currHash
         : '0000000000000000000000000000000000000000000000000000000000000000';
-    const { hashHex: currHash } = await cryptoBridge.hashDigest(`${prevHash}:${category}:${description}:${now}`);
+    const { hashHex: currHash } = await cryptoBridge.hashDigest(
+      `${prevHash}:${category}:${description}:${now}`
+    );
 
     const event: AuditEventRow = {
       id: generateCsprngId('aud'),
@@ -483,13 +660,76 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       currHash
     };
 
-    await storageManager.logAuditEvent(event, false);
+    await storageManager.logAuditEvent(event);
     set({ auditEvents: [event, ...auditEvents].slice(0, 200) });
   },
 
   updatePreferences: async (newPrefs) => {
-    const updated = { ...get().preferences, ...newPrefs };
+    const current = get().preferences;
+    const updated: VaultPreferences = {
+      ...current,
+      ...newPrefs,
+      generatorDefaults: {
+        ...DEFAULT_PREFERENCES.generatorDefaults!,
+        ...(current.generatorDefaults || {}),
+        ...(newPrefs.generatorDefaults || {})
+      }
+    };
     await storageManager.savePreferences(updated);
-    set({ preferences: updated });
+    set({
+      preferences: updated,
+      ...(get().isUnlocked
+        ? {
+            analytics: analyzeVaultHealth(get().records, updated.passwordAgeThresholdDays),
+            autoLockRemainingSeconds: updated.autoLockMinutes * 60
+          }
+        : {})
+    });
   }
 }));
+
+async function persistCategoriesRecord(
+  vault: VaultMetadata,
+  categories: VaultCategory[]
+): Promise<void> {
+  const catRecordId = `vf_categories_${vault.id}`;
+  const now = Date.now();
+  const plaintext = JSON.stringify({
+    type: 'vault_categories',
+    categories,
+    updatedAt: now
+  });
+
+  const { payload, digestHex } = await cryptoBridge.sealRecord(
+    vault.id,
+    vault.saltHex,
+    catRecordId,
+    plaintext
+  );
+
+  const row: EncryptedRecordRow = {
+    id: catRecordId,
+    vaultId: vault.id,
+    type: 'vault_categories',
+    encryptedPayload: payload,
+    createdAt: now,
+    updatedAt: now,
+    isDeleted: false,
+    isFavorite: false,
+    category: '',
+    digestHex
+  };
+
+  assertNotRotating(vault.id);
+  await storageManager.saveRecordsAtomic(vault.id, vault.saltHex, [row]);
+}
+
+// Subscribe to cross-tab force-lock broadcasts
+if (typeof window !== 'undefined') {
+  subscribeForceLock((msg) => {
+    const state = useVaultStore.getState();
+    if (state.isUnlocked && state.activeVault?.id === msg.vaultId) {
+      void state.lockVault();
+    }
+  });
+}

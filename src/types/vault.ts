@@ -3,6 +3,13 @@
  */
 
 export type RecordType = 'login' | 'note' | 'card' | 'api_key';
+export type EncryptedRowType = RecordType | 'vault_categories';
+
+export interface VaultCategory {
+  id: string;
+  name: string;
+  color: string;
+}
 
 export interface CustomField {
   id: string;
@@ -21,13 +28,16 @@ export interface BaseRecord {
   vaultId: string;
   type: RecordType;
   title: string;
-  category: string;
+  categoryId?: string;
+  category?: string;
   tags: string[];
   notes?: string;
   isFavorite: boolean;
+  favorite?: boolean;
   isDeleted: boolean;
   createdAt: number;
   updatedAt: number;
+  passwordUpdatedAt?: number;
   customFields?: CustomField[];
 }
 

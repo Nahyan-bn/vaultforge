@@ -28,10 +28,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
     activeVault,
     isUnlocked,
     records,
+    categories,
     lockVault,
     panicLock,
     autoLockRemainingSeconds
   } = useVaultStore();
+  const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
 
   const [secondsLeft, setSecondsLeft] = useState(autoLockRemainingSeconds);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -83,7 +85,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
         .filter((r) => {
           const q = searchQuery.toLowerCase();
           const title = r.title.toLowerCase();
-          const cat = (r.category || '').toLowerCase();
+          const cat = ((r.categoryId && categoryMap.get(r.categoryId)) || r.category || '').toLowerCase();
           const user = r.type === 'login' ? (r as LoginCredential).username.toLowerCase() : '';
           const tags = (r.tags || []).join(' ').toLowerCase();
           return title.includes(q) || cat.includes(q) || user.includes(q) || tags.includes(q);
@@ -354,7 +356,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-white text-xs truncate">{r.title}</span>
                           <span className="text-[9px] px-1.5 py-0.2 rounded bg-cyber-card border border-cyber-border text-cyber-muted">
-                            {r.category || 'Uncategorized'}
+                            {(r.categoryId && categoryMap.get(r.categoryId)) || r.category || 'Uncategorized'}
                           </span>
                         </div>
                         {r.type === 'login' && (

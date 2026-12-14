@@ -1,6 +1,6 @@
 /**
  * VAULTFORGE — Security Analysis & Password Health Engine
- * Evaluates real decrypted credentials locally without any network leakage
+ * Evaluates real decrypted credentials locally without any network leakage.
  */
 
 import type { DecryptedRecord, HealthIssue, VaultAnalytics } from '../types/vault';
@@ -15,14 +15,13 @@ export function calculatePasswordEntropy(password: string): number {
   if (/[^a-zA-Z0-9]/.test(password)) poolSize += 32;
 
   if (poolSize === 0) return 0;
-  // Entropy = length * log2(poolSize)
   const entropy = password.length * (Math.log(poolSize) / Math.LN2);
   return Math.round(entropy * 10) / 10;
 }
 
 export function evaluatePasswordQuality(password: string): {
   strength: 'WEAK' | 'FAIR' | 'GOOD' | 'STRONG' | 'EXCELLENT';
-  score: number; // 0 to 4
+  score: number;
   reasons: string[];
 } {
   const reasons: string[] = [];
@@ -50,7 +49,6 @@ export function evaluatePasswordQuality(password: string): {
   if (/[^a-zA-Z0-9]/.test(password)) score += 1;
   else reasons.push('Lacks special symbols');
 
-  // Check common patterns
   if (/^[0-9]+$/.test(password)) {
     score = Math.min(score, 1);
     reasons.push('Contains only numbers');
@@ -81,7 +79,8 @@ export function evaluatePasswordQuality(password: string): {
     'STRONG'
   ];
 
-  const finalStrength = score >= 4 && len >= 16 ? 'EXCELLENT' : strengthMap[Math.min(4, Math.max(0, score))];
+  const finalStrength =
+    score >= 4 && len >= 16 ? 'EXCELLENT' : strengthMap[Math.min(4, Math.max(0, score))];
 
   return {
     strength: finalStrength,
@@ -92,7 +91,7 @@ export function evaluatePasswordQuality(password: string): {
 
 export function analyzeVaultHealth(
   records: DecryptedRecord[],
-  passwordAgeThresholdDays = 90
+  passwordAgeThresholdDays = 180
 ): VaultAnalytics {
   const activeRecords = records.filter((r) => !r.isDeleted);
   const issues: HealthIssue[] = [];
@@ -102,7 +101,7 @@ export function analyzeVaultHealth(
   let cardCount = 0;
   let apiKeyCount = 0;
 
-  const passwordMap = new Map<string, string[]>(); // password -> list of record titles
+  const passwordMap = new Map<string, string[]>();
   const now = Date.now();
   const maxAgeMs = passwordAgeThresholdDays * 24 * 60 * 60 * 1000;
 
@@ -115,13 +114,11 @@ export function analyzeVaultHealth(
       loginCount++;
       const pwd = record.password;
 
-      // Track password reuse
       if (pwd) {
         const existing = passwordMap.get(pwd) || [];
         existing.push(record.title);
         passwordMap.set(pwd, existing);
 
-        // Quality check
         const { strength, reasons } = evaluatePasswordQuality(pwd);
         if (strength === 'WEAK' || strength === 'FAIR') {
           weakPasswords++;
@@ -133,25 +130,26 @@ export function analyzeVaultHealth(
             severity: 'HIGH',
             title: `Weak Password on "${record.title}"`,
             description: reasons.join('; ') || 'Password lacks sufficient entropy.',
-            recommendation: 'Generate a 20+ character random password using the C engine.'
+            recommendation: 'Generate a 20+ character random password using the CSPRNG generator.'
           });
         } else {
           strongPasswords++;
         }
 
-        // Age check
-        if (now - record.updatedAt > maxAgeMs) {
+        // Strict 180+ day check using passwordUpdatedAt, falling back to updatedAt/createdAt for legacy items
+        const passwordTimestamp = record.passwordUpdatedAt ?? record.updatedAt ?? record.createdAt;
+        if (now - passwordTimestamp >= maxAgeMs) {
           oldPasswords++;
-          const daysOld = Math.floor((now - record.updatedAt) / (24 * 60 * 60 * 1000));
+          const daysOld = Math.floor((now - passwordTimestamp) / (24 * 60 * 60 * 1000));
           issues.push({
             id: `issue_old_${record.id}`,
             recordId: record.id,
             recordTitle: record.title,
             type: 'OLD',
             severity: 'LOW',
-            title: `Password has not been rotated in ${daysOld} days`,
-            description: `Last updated ${new Date(record.updatedAt).toLocaleDateString()}. Periodic rotation minimizes exposure risks.`,
-            recommendation: 'Consider rotating this password if associated with a critical service.'
+            title: `Password unchanged for ${daysOld} days (${record.title})`,
+            description: `Password last updated ${new Date(passwordTimestamp).toLocaleDateString()}. Passwords unchanged for 180+ days increase exposure risk.`,
+            recommendation: 'Rotate this password with a fresh generated secret.'
           });
         }
       } else {
@@ -175,7 +173,6 @@ export function analyzeVaultHealth(
     }
   }
 
-  // Detect reuse
   let reusedPasswords = 0;
   passwordMap.forEach((titles, pwd) => {
     if (titles.length > 1) {
@@ -193,10 +190,9 @@ export function analyzeVaultHealth(
     }
   });
 
-  // Calculate Security Score (0 to 100)
   let calculatedScore = 100;
-  if (activeRecords.length === 0) {
-    calculatedScore = 100; // Fresh empty vault
+  if (activeRecords.length === 0 || loginCount === 0) {
+    calculatedScore = 100;
   } else {
     calculatedScore -= weakPasswords * 15;
     calculatedScore -= reusedPasswords * 12;
@@ -215,6 +211,6 @@ export function analyzeVaultHealth(
     reusedPasswords,
     oldPasswords,
     securityScore: calculatedScore,
-    issues: issues.sort((a, b) => (a.severity === 'HIGH' ? -1 : 1))
+    issues: issues.sort((a, b) => (a.severity === 'HIGH' ? -1 : b.severity === 'HIGH' ? 1 : 0))
   };
 }

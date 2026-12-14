@@ -2,60 +2,47 @@ import React, { useState, useEffect } from 'react';
 import { cryptoBridge } from '../crypto/bridge';
 import { useVaultStore } from '../store/vaultStore';
 import { calculatePasswordEntropy, evaluatePasswordQuality } from '../utils/securityAnalysis';
+import { copySecretWithAutoClear } from '../utils/clipboardManager';
 import {
   KeyRound,
   RefreshCw,
   Copy,
   Check,
-  ShieldCheck,
   Sliders,
   Hash,
   BookOpen,
-  Plus
+  Plus,
+  Clock
 } from 'lucide-react';
 
 interface PasswordGeneratorProps {
   onNavigate: (tab: string) => void;
 }
 
-// Locally bundled EFF short wordlist for passphrase generation
-const BUNDLED_WORDS = [
-  'acid', 'acorn', 'acre', 'acts', 'afar', 'affix', 'aged', 'agent', 'agile', 'aging',
-  'agony', 'ahead', 'aide', 'aids', 'aim', 'ajar', 'alarm', 'alias', 'alibi', 'alien',
-  'alloy', 'alone', 'aloud', 'alpha', 'also', 'alto', 'amuse', 'angel', 'angle', 'anime',
-  'ankle', 'antic', 'anvil', 'apex', 'apply', 'arena', 'armor', 'aroma', 'arose', 'arrow',
-  'aside', 'aspen', 'asset', 'atlas', 'atom', 'audio', 'audit', 'aunt', 'auto', 'avid',
-  'axis', 'badge', 'badly', 'baker', 'balmy', 'banjo', 'barge', 'baron', 'basic', 'basin',
-  'batch', 'beacon', 'beard', 'beast', 'beef', 'beet', 'belch', 'bendy', 'beret', 'berry',
-  'betray', 'blade', 'blimp', 'blink', 'bliss', 'blitz', 'blossom', 'blunt', 'blur', 'board',
-  'boast', 'bold', 'bolt', 'bonus', 'boost', 'booth', 'boot', 'borrow', 'boss', 'botany',
-  'bound', 'bowling', 'boxer', 'brain', 'brass', 'brave', 'bravo', 'bread', 'breeze', 'brick',
-  'bridge', 'brief', 'bright', 'brisk', 'broad', 'bronze', 'brook', 'broom', 'brush', 'bubble',
-  'bucket', 'buckle', 'budget', 'buffet', 'buggy', 'bulb', 'bulge', 'bulk', 'bunch', 'bunker'
-];
-
 export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate }) => {
-  const { addRecord, isUnlocked } = useVaultStore();
+  const { addRecord, isUnlocked, preferences, updatePreferences } = useVaultStore();
+  const defaults = preferences.generatorDefaults;
 
   const [mode, setMode] = useState<'password' | 'passphrase' | 'pin'>('password');
   const [output, setOutput] = useState('');
   const [copied, setCopied] = useState(false);
+  const [clipboardTimer, setClipboardTimer] = useState<number | null>(null);
 
-  // Password options
-  const [length, setLength] = useState(24);
-  const [useUpper, setUseUpper] = useState(true);
-  const [useLower, setUseLower] = useState(true);
-  const [useNumbers, setUseNumbers] = useState(true);
-  const [useSymbols, setUseSymbols] = useState(true);
-  const [excludeAmbiguous, setExcludeAmbiguous] = useState(true);
+  const [length, setLength] = useState(defaults?.length ?? 24);
+  const [useUpper, setUseUpper] = useState(defaults?.uppercase ?? true);
+  const [useLower, setUseLower] = useState(defaults?.lowercase ?? true);
+  const [useNumbers, setUseNumbers] = useState(defaults?.numbers ?? true);
+  const [useSymbols, setUseSymbols] = useState(defaults?.symbols ?? true);
+  const [excludeAmbiguous, setExcludeAmbiguous] = useState(defaults?.excludeAmbiguous ?? true);
 
-  // Passphrase options
   const [wordCount, setWordCount] = useState(5);
   const [separator, setSeparator] = useState('-');
   const [capitalize, setCapitalize] = useState(true);
-
-  // PIN options
   const [pinLength, setPinLength] = useState(6);
+
+  const [saveTitle, setSaveTitle] = useState('');
+  const [saveUsername, setSaveUsername] = useState('');
+  const [showSavePanel, setShowSavePanel] = useState(false);
 
   const generate = async () => {
     if (mode === 'password') {
@@ -68,18 +55,8 @@ export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate
       });
       setOutput(res.password);
     } else if (mode === 'passphrase') {
-      // Pick random words using C CSPRNG pin generator for uniform indices
-      const words: string[] = [];
-      for (let i = 0; i < wordCount; i++) {
-        const pinRes = await cryptoBridge.generatePin(4);
-        const idx = parseInt(pinRes.pin, 10) % BUNDLED_WORDS.length;
-        let w = BUNDLED_WORDS[idx];
-        if (capitalize) {
-          w = w.charAt(0).toUpperCase() + w.slice(1);
-        }
-        words.push(w);
-      }
-      setOutput(words.join(separator));
+      const res = await cryptoBridge.generatePassphrase(wordCount, separator, capitalize);
+      setOutput(res.passphrase);
     } else if (mode === 'pin') {
       const res = await cryptoBridge.generatePin(pinLength);
       setOutput(res.pin);
@@ -87,60 +64,87 @@ export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate
   };
 
   useEffect(() => {
-    generate();
+    void generate();
   }, [mode, length, useUpper, useLower, useNumbers, useSymbols, excludeAmbiguous, wordCount, separator, capitalize, pinLength]);
+
+  const persistGeneratorDefaults = (patch: Partial<NonNullable<typeof defaults>>) => {
+    void updatePreferences({
+      generatorDefaults: {
+        length,
+        uppercase: useUpper,
+        lowercase: useLower,
+        numbers: useNumbers,
+        symbols: useSymbols,
+        excludeAmbiguous,
+        ...patch
+      }
+    });
+  };
 
   const entropy = calculatePasswordEntropy(output);
   const quality = evaluatePasswordQuality(output);
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(output);
+  const handleCopy = async () => {
+    await copySecretWithAutoClear(output, preferences.clipboardClearSeconds, setClipboardTimer);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleSaveToVault = async () => {
+  const handleSaveToVault = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!isUnlocked) {
       onNavigate('unlock');
       return;
     }
     await addRecord({
       type: 'login',
-      title: `Generated Credential (${new Date().toLocaleDateString()})`,
+      title: saveTitle.trim() || `Generated Credential (${new Date().toLocaleDateString()})`,
       category: '',
-      username: '',
+      username: saveUsername.trim(),
       password: output,
-      tags: ['Auto-Generated', mode],
+      tags: ['Generated', mode],
       isFavorite: false,
       isDeleted: false
     });
+    setSaveTitle('');
+    setSaveUsername('');
+    setShowSavePanel(false);
     onNavigate('vault');
   };
 
   return (
     <div className="max-w-3xl mx-auto py-6 space-y-8 font-mono">
-      <div>
-        <h1 className="text-2xl font-display font-bold text-white flex items-center gap-2">
-          <KeyRound className="w-6 h-6 text-cyber-cyan" />
-          <span>Password Generator Studio</span>
-        </h1>
-        <p className="text-xs text-cyber-muted mt-1 font-mono">
-          CSPRNG generation powered by libsodium <code className="text-cyber-cyan">randombytes_uniform()</code>
-        </p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-display font-bold text-white flex items-center gap-2">
+            <KeyRound className="w-6 h-6 text-cyber-cyan" />
+            <span>Password Generator</span>
+          </h1>
+          <p className="text-xs text-cyber-muted mt-1 font-mono">
+            Unbiased CSPRNG powered by libsodium <code className="text-cyber-cyan">randombytes_uniform()</code> + Fisher-Yates shuffle
+          </p>
+        </div>
+
+        {clipboardTimer !== null && (
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyber-warning/15 border border-cyber-warning/40 text-cyber-warning text-xs">
+            <Clock className="w-3.5 h-3.5" />
+            <span>Clearing clipboard in {clipboardTimer}s</span>
+          </div>
+        )}
       </div>
 
-      {/* Generator Mode Selector Tabs */}
       <div className="flex items-center gap-2 p-1 rounded-xl bg-cyber-card border border-cyber-border">
         {[
           { id: 'password', label: 'Random Password', icon: Sliders },
           { id: 'passphrase', label: 'Passphrase', icon: BookOpen },
-          { id: 'pin', label: 'Numeric PIN', icon: Hash },
+          { id: 'pin', label: 'Numeric PIN', icon: Hash }
         ].map((m) => {
           const Icon = m.icon;
           return (
             <button
               key={m.id}
-              onClick={() => setMode(m.id as any)}
+              type="button"
+              onClick={() => setMode(m.id as 'password' | 'passphrase' | 'pin')}
               className={`flex-1 py-2.5 rounded-lg flex items-center justify-center gap-2 text-xs transition-colors ${
                 mode === m.id
                   ? 'bg-cyber-primary text-white font-bold shadow-cyber-sm'
@@ -154,13 +158,16 @@ export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate
         })}
       </div>
 
-      {/* Output Display Card */}
       <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-cyan/40 shadow-cyber space-y-4 relative">
         <div className="flex items-center justify-between text-xs text-cyber-muted">
           <span>GENERATED VALUE</span>
           <div className="flex items-center gap-3">
-            <span>Entropy: <strong className="text-cyber-cyan">{entropy} bits</strong></span>
-            <span>Strength: <strong className="text-cyber-success">{quality.strength}</strong></span>
+            <span>
+              Entropy: <strong className="text-cyber-cyan">{entropy} bits</strong>
+            </span>
+            <span>
+              Strength: <strong className="text-cyber-success">{quality.strength}</strong>
+            </span>
           </div>
         </div>
 
@@ -169,7 +176,8 @@ export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate
             {output}
           </span>
           <button
-            onClick={generate}
+            type="button"
+            onClick={() => void generate()}
             className="p-2.5 rounded-lg bg-cyber-card border border-cyber-border hover:bg-cyber-elevated text-cyber-cyan transition-transform active:rotate-180"
             title="Regenerate"
           >
@@ -179,24 +187,68 @@ export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate
 
         <div className="flex items-center justify-between gap-3 pt-2">
           <button
-            onClick={handleCopy}
+            type="button"
+            onClick={() => void handleCopy()}
             className="flex-1 py-3 rounded-xl bg-cyber-card hover:bg-cyber-elevated border border-cyber-border text-white text-xs font-bold transition-colors flex items-center justify-center gap-2"
           >
             {copied ? <Check className="w-4 h-4 text-cyber-success" /> : <Copy className="w-4 h-4" />}
-            <span>{copied ? 'Copied to Clipboard' : 'Copy Credential'}</span>
+            <span>{copied ? 'Copied to Clipboard' : 'Copy Secret'}</span>
           </button>
 
           <button
-            onClick={handleSaveToVault}
+            type="button"
+            onClick={() => {
+              if (!isUnlocked) {
+                onNavigate('unlock');
+                return;
+              }
+              setShowSavePanel((v) => !v);
+            }}
             className="flex-1 py-3 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover text-white text-xs font-bold transition-colors flex items-center justify-center gap-2 shadow-cyber-sm"
           >
             <Plus className="w-4 h-4" />
-            <span>Save Directly to Vault</span>
+            <span>Save to Vault</span>
           </button>
         </div>
+
+        {showSavePanel && isUnlocked && (
+          <form onSubmit={handleSaveToVault} className="pt-4 border-t border-cyber-border space-y-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="text"
+                value={saveTitle}
+                onChange={(e) => setSaveTitle(e.target.value)}
+                placeholder="Item title (e.g. GitHub)"
+                required
+                className="px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border text-white"
+              />
+              <input
+                type="text"
+                value={saveUsername}
+                onChange={(e) => setSaveUsername(e.target.value)}
+                placeholder="Username / email (optional)"
+                className="px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border text-white"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSavePanel(false)}
+                className="px-3 py-1.5 rounded-lg border border-cyber-border text-cyber-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-1.5 rounded-lg bg-cyber-primary text-white font-bold"
+              >
+                Encrypt & Save
+              </button>
+            </div>
+          </form>
+        )}
       </div>
 
-      {/* Settings Panel */}
       <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-border space-y-6">
         <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
           <Sliders className="w-4 h-4 text-cyber-cyan" />
@@ -215,7 +267,11 @@ export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate
                 min={8}
                 max={128}
                 value={length}
-                onChange={(e) => setLength(Number(e.target.value))}
+                onChange={(e) => {
+                  const next = Number(e.target.value);
+                  setLength(next);
+                  persistGeneratorDefaults({ length: next });
+                }}
                 className="w-full accent-cyber-cyan bg-cyber-bg cursor-pointer"
               />
               <div className="flex justify-between text-[10px] text-cyber-muted mt-1">
@@ -228,13 +284,51 @@ export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
               {[
-                { label: 'Uppercase (A-Z)', val: useUpper, set: setUseUpper },
-                { label: 'Lowercase (a-z)', val: useLower, set: setUseLower },
-                { label: 'Numbers (0-9)', val: useNumbers, set: setUseNumbers },
-                { label: 'Symbols (!@#$)', val: useSymbols, set: setUseSymbols },
-                { label: 'Exclude Ambiguous (il1Lo0O)', val: excludeAmbiguous, set: setExcludeAmbiguous },
+                {
+                  label: 'Uppercase (A-Z)',
+                  val: useUpper,
+                  set: (v: boolean) => {
+                    setUseUpper(v);
+                    persistGeneratorDefaults({ uppercase: v });
+                  }
+                },
+                {
+                  label: 'Lowercase (a-z)',
+                  val: useLower,
+                  set: (v: boolean) => {
+                    setUseLower(v);
+                    persistGeneratorDefaults({ lowercase: v });
+                  }
+                },
+                {
+                  label: 'Numbers (0-9)',
+                  val: useNumbers,
+                  set: (v: boolean) => {
+                    setUseNumbers(v);
+                    persistGeneratorDefaults({ numbers: v });
+                  }
+                },
+                {
+                  label: 'Symbols (!@#$)',
+                  val: useSymbols,
+                  set: (v: boolean) => {
+                    setUseSymbols(v);
+                    persistGeneratorDefaults({ symbols: v });
+                  }
+                },
+                {
+                  label: 'Exclude Ambiguous (il1Lo0O)',
+                  val: excludeAmbiguous,
+                  set: (v: boolean) => {
+                    setExcludeAmbiguous(v);
+                    persistGeneratorDefaults({ excludeAmbiguous: v });
+                  }
+                }
               ].map((opt, i) => (
-                <label key={i} className="flex items-center gap-2 p-3 rounded-xl bg-cyber-bg border border-cyber-border cursor-pointer select-none">
+                <label
+                  key={i}
+                  className="flex items-center gap-2 p-3 rounded-xl bg-cyber-bg border border-cyber-border cursor-pointer select-none"
+                >
                   <input
                     type="checkbox"
                     checked={opt.val}

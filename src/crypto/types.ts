@@ -1,11 +1,13 @@
 /**
- * VAULTFORGE — Cryptographic Type Definitions & IPC Protocols
- * Domain: C11 / WebAssembly Typed Bridge
+ * VAULTFORGE — Cryptographic Type Definitions & Worker IPC Protocols
+ * Zero raw DEK/KEK material crosses the worker boundary.
  */
 
+import type { DecryptedRecord, EncryptedRowType, VaultCategory } from '../types/vault';
+
 export interface KdfParams {
-  opslimit: number;      // Argon2id computational passes (e.g. 2, 3)
-  memlimit: number;      // Argon2id memory in bytes (e.g. 67108864 = 64MB)
+  opslimit: number;      // Argon2id computational passes (OWASP min >= 2)
+  memlimit: number;      // Argon2id memory in bytes (OWASP min >= 19 MiB)
   algorithm: number;     // 2 = Argon2id13
 }
 
@@ -22,36 +24,153 @@ export interface EncryptedPayload {
   adHex?: string;        // Bound associated data
 }
 
-export interface TelemetryLog {
+export interface WorkerEncryptedRow {
   id: string;
-  c_function: string;
-  operation: 'KDF_DERIVE' | 'KDF_CALIBRATE' | 'KEY_GEN' | 'KEY_WRAP' | 'KEY_UNWRAP' | 'AEAD_SEAL' | 'AEAD_OPEN' | 'CSPRNG_GEN' | 'MEM_ZERO' | 'INTEGRITY_CHECK';
-  input_bytes: number;
-  output_bytes: number;
-  duration_ms: number;
-  status: 'VF_OK' | 'VF_ERR_AUTH_FAILED' | 'VF_ERR_PARAM' | 'VF_ERR_INTERNAL';
-  timestamp: number;
+  vaultId: string;
+  type: EncryptedRowType;
+  encryptedPayload: EncryptedPayload;
+  createdAt: number;
+  updatedAt: number;
+  isDeleted: boolean;
+  isFavorite: boolean;
+  category: string;
+  digestHex: string;
+}
+
+export interface BackupVaultMeta {
+  vaultId?: string;
+  id?: string;
+  name: string;
+  color: string;
+  saltHex: string;
+  kdfParams: KdfParams;
+  primaryWrappedDek: WrappedKey;
+  recoveryWrappedDek: WrappedKey;
+}
+
+export interface BackupPackage {
+  format: 'VAULTFORGE_ENCRYPTED_BACKUP';
+  version: string;
+  exportedAt: number;
+  vaultMeta: BackupVaultMeta;
+  encryptedRecords: WorkerEncryptedRow[];
+}
+
+export interface PasswordGenOptions {
+  uppercase: boolean;
+  lowercase: boolean;
+  numbers: boolean;
+  symbols: boolean;
+  excludeAmbiguous: boolean;
 }
 
 export type WorkerRequest =
   | { id: string; type: 'INIT' }
   | { id: string; type: 'CALIBRATE_KDF'; targetMs?: number }
-  | { id: string; type: 'DERIVE_KEK'; password: string; saltHex: string; params: KdfParams }
-  | { id: string; type: 'GENERATE_DEK' }
-  | { id: string; type: 'WRAP_KEY'; dekHex: string; kekHex: string; context?: string }
-  | { id: string; type: 'UNWRAP_KEY'; wrapped: WrappedKey; kekHex: string; context?: string }
-  | { id: string; type: 'SEAL_RECORD'; plaintext: string; keyHex: string; ad?: string }
-  | { id: string; type: 'OPEN_RECORD'; payload: EncryptedPayload; keyHex: string; ad?: string }
-  | { id: string; type: 'GENERATE_PASSWORD'; length: number; options: { uppercase: boolean; lowercase: boolean; numbers: boolean; symbols: boolean; excludeAmbiguous: boolean } }
+  | {
+      id: string;
+      type: 'CREATE_VAULT';
+      vaultId: string;
+      password: string;
+      customKdfParams?: Partial<KdfParams>;
+    }
+  | {
+      id: string;
+      type: 'UNLOCK_WITH_PASSWORD';
+      vaultId: string;
+      saltHex: string;
+      kdfParams: KdfParams;
+      primaryWrappedDek: WrappedKey;
+      password: string;
+      rows: WorkerEncryptedRow[];
+    }
+  | {
+      id: string;
+      type: 'UNLOCK_WITH_RECOVERY';
+      vaultId: string;
+      saltHex: string;
+      recoveryWrappedDek: WrappedKey;
+      recoveryKeyHex: string;
+      rows: WorkerEncryptedRow[];
+    }
+  | {
+      id: string;
+      type: 'SEAL_RECORD';
+      vaultId: string;
+      saltHex: string;
+      recordId: string;
+      plaintext: string;
+    }
+  | {
+      id: string;
+      type: 'OPEN_RECORD';
+      vaultId: string;
+      saltHex: string;
+      payload: EncryptedPayload;
+      ad?: string;
+    }
+  | {
+      id: string;
+      type: 'REWRAP_DEK';
+      vaultId: string;
+      currentSaltHex: string;
+      currentKdfParams: KdfParams;
+      currentPrimaryWrappedDek: WrappedKey;
+      currentPassword: string;
+      newPassword: string;
+      newKdfParams?: Partial<KdfParams>;
+    }
+  | {
+      id: string;
+      type: 'COMMIT_SESSION_SALT';
+      vaultId: string;
+      expectedSaltHex: string;
+      newSaltHex: string;
+    }
+  | {
+      id: string;
+      type: 'IMPORT_BACKUP';
+      targetVaultId: string;
+      targetSaltHex: string;
+      backupPackage: BackupPackage;
+      password?: string;
+      recoveryKeyHex?: string;
+      existingCategories: VaultCategory[];
+    }
+  | {
+      id: string;
+      type: 'GENERATE_PASSWORD';
+      length: number;
+      options: PasswordGenOptions;
+    }
+  | {
+      id: string;
+      type: 'GENERATE_PASSPHRASE';
+      wordCount: number;
+      separator: string;
+      capitalize: boolean;
+    }
   | { id: string; type: 'GENERATE_PIN'; length: number }
   | { id: string; type: 'HASH_DIGEST'; data: string }
-  | { id: string; type: 'PANIC_LOCK' }
-  | { id: string; type: 'TAMPER_DEMO'; payload: EncryptedPayload; target: 'ciphertext' | 'tag' | 'nonce' | 'ad'; byteIndex: number };
+  | { id: string; type: 'LOCK_SESSION' }
+  | { id: string; type: 'PANIC_LOCK' };
+
+export interface UnlockWorkerResult {
+  records: DecryptedRecord[];
+  categories: VaultCategory[];
+  failedRecordIds: string[];
+}
+
+export interface ImportBackupWorkerResult {
+  sealedRows: WorkerEncryptedRow[];
+  decryptedItems: DecryptedRecord[];
+  categoriesRow: WorkerEncryptedRow | null;
+  mergedCategories: VaultCategory[];
+}
 
 export type WorkerResponse = {
   id: string;
   success: boolean;
   data?: any;
   error?: string;
-  telemetry: TelemetryLog;
 };

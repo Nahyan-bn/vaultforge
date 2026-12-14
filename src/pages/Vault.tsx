@@ -1,13 +1,22 @@
 import React, { useState } from 'react';
 import { useVaultStore } from '../store/vaultStore';
 import { cryptoBridge } from '../crypto/bridge';
-import type { DecryptedRecord, RecordType, LoginCredential, PaymentCard, SecureNote, ApiKeyRecord } from '../types/vault';
+import { copySecretWithAutoClear } from '../utils/clipboardManager';
+import type {
+  DecryptedRecord,
+  RecordType,
+  LoginCredential,
+  PaymentCard,
+  SecureNote,
+  ApiKeyRecord,
+  CustomField,
+  VaultCategory
+} from '../types/vault';
 import {
   Search,
   Plus,
   LayoutList,
   LayoutGrid,
-  Filter,
   Star,
   Trash2,
   Copy,
@@ -16,7 +25,6 @@ import {
   EyeOff,
   ExternalLink,
   Edit,
-  History,
   KeyRound,
   FileText,
   CreditCard,
@@ -24,181 +32,260 @@ import {
   ShieldCheck,
   RefreshCw,
   Clock,
-  ArrowRight
+  ArrowRight,
+  FolderPlus,
+  Tag,
+  Upload,
+  RotateCcw,
+  X,
+  ShieldAlert
 } from 'lucide-react';
 
-interface CredentialVaultProps {
+interface VaultProps {
   onNavigate: (tab: string) => void;
-  filterFavorites?: boolean;
 }
 
-export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, filterFavorites = false }) => {
-  const { records, addRecord, updateRecord, deleteRecord, restoreRecord, preferences } = useVaultStore();
+const CATEGORY_COLORS = ['#22E3FF', '#2F6BFF', '#8B5CF6', '#22C55E', '#F59E0B', '#FF4D6D'];
+
+function makeCustomFieldId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `cf_${crypto.randomUUID().slice(0, 8)}`;
+  }
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  return `cf_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+}
+
+export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
+  const {
+    activeVault,
+    records,
+    categories,
+    analytics,
+    preferences,
+    addRecord,
+    updateRecord,
+    deleteRecord,
+    restoreRecord,
+    addCategory,
+    updateCategory,
+    deleteCategory
+  } = useVaultStore();
 
   const [viewMode, setViewMode] = useState<'master-detail' | 'grid'>('master-detail');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('ALL');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('ALL');
   const [selectedType, setSelectedType] = useState<string>('ALL');
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
-
-  const [onlyFavorites, setOnlyFavorites] = useState(filterFavorites);
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [showTrash, setShowTrash] = useState(false);
+
+  // Create / Edit Item Form State
   const [isEditing, setIsEditing] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
-
-  // Form State for Create/Edit
   const [formType, setFormType] = useState<RecordType>('login');
   const [formTitle, setFormTitle] = useState('');
-  const [formCategory, setFormCategory] = useState('General');
+  const [formCategoryId, setFormCategoryId] = useState<string>('');
   const [formUsername, setFormUsername] = useState('');
   const [formPassword, setFormPassword] = useState('');
   const [formWebsite, setFormWebsite] = useState('');
   const [formNotes, setFormNotes] = useState('');
   const [formCardholder, setFormCardholder] = useState('');
   const [formCardNumber, setFormCardNumber] = useState('');
-  const [formCardExpiryM, setFormCardExpiryM] = useState('12');
-  const [formCardExpiryY, setFormCardExpiryY] = useState('2028');
+  const [formCardExpiryM, setFormCardExpiryM] = useState('');
+  const [formCardExpiryY, setFormCardExpiryY] = useState('');
   const [formCvv, setFormCvv] = useState('');
   const [formContent, setFormContent] = useState('');
   const [formApiKey, setFormApiKey] = useState('');
   const [formApiService, setFormApiService] = useState('');
+  const [formCustomFields, setFormCustomFields] = useState<CustomField[]>([]);
+  const [formError, setFormError] = useState<string | null>(null);
 
-  // Password reveal and copy timer
+  // Category Manager Modal State
+  const [showCategoryManager, setShowCategoryManager] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [newCatColor, setNewCatColor] = useState(CATEGORY_COLORS[0]);
+  const [editingCategory, setEditingCategory] = useState<VaultCategory | null>(null);
+
+  // Reveal & Clipboard State
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [clipboardTimer, setClipboardTimer] = useState<number | null>(null);
 
-  // Filter records
+  const categoryMap = new Map(categories.map((c) => [c.id, c]));
+
+  const resolveCategoryLabel = (r: DecryptedRecord): string => {
+    if (r.categoryId && categoryMap.has(r.categoryId)) {
+      return categoryMap.get(r.categoryId)!.name;
+    }
+    if (!r.categoryId && r.category) {
+      return r.category;
+    }
+    return 'Uncategorized';
+  };
+
+  const activeRecords = records.filter((r) => !r.isDeleted);
+
   const filteredRecords = records.filter((r) => {
     if (showTrash ? !r.isDeleted : r.isDeleted) return false;
-    if (onlyFavorites && !r.isFavorite) return false;
+    const isFav = Boolean(r.isFavorite ?? r.favorite);
+    if (onlyFavorites && !isFav) return false;
     if (selectedType !== 'ALL' && r.type !== selectedType) return false;
-    if (selectedCategory !== 'ALL' && r.category !== selectedCategory) return false;
+
+    if (selectedCategoryId === 'UNCATEGORIZED') {
+      const hasValidCat = Boolean(r.categoryId && categoryMap.has(r.categoryId));
+      if (hasValidCat || (!r.categoryId && r.category)) return false;
+    } else if (selectedCategoryId !== 'ALL') {
+      if (r.categoryId !== selectedCategoryId) return false;
+    }
+
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const titleMatch = r.title.toLowerCase().includes(q);
-      const catMatch = r.category.toLowerCase().includes(q);
-      const userMatch = r.type === 'login' && (r as LoginCredential).username.toLowerCase().includes(q);
-      return titleMatch || catMatch || userMatch;
+      const catMatch = resolveCategoryLabel(r).toLowerCase().includes(q);
+      const userMatch = r.type === 'login' && ((r as LoginCredential).username || '').toLowerCase().includes(q);
+      const customMatch = (r.customFields || []).some((cf) => cf.label.toLowerCase().includes(q));
+      return titleMatch || catMatch || userMatch || customMatch;
     }
     return true;
   });
 
-  const selectedRecord = records.find((r) => r.id === selectedRecordId) || filteredRecords[0] || null;
+  const selectedRecord =
+    filteredRecords.find((r) => r.id === selectedRecordId) || filteredRecords[0] || null;
 
-  const categories = Array.from(new Set(records.map((r) => r.category || 'General')));
-
-  const handleCopy = (text: string, label: string) => {
-    navigator.clipboard.writeText(text);
+  const handleCopy = async (text: string, label: string, isSecret = true) => {
+    if (isSecret) {
+      await copySecretWithAutoClear(text, preferences.clipboardClearSeconds, setClipboardTimer);
+    } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    }
     setCopiedField(label);
-    setClipboardTimer(preferences.clipboardClearSeconds);
-
-    // Countdown and best-effort clipboard clearance
-    const interval = setInterval(() => {
-      setClipboardTimer((prev) => {
-        if (!prev || prev <= 1) {
-          clearInterval(interval);
-          try {
-            navigator.clipboard.writeText('');
-          } catch (e) {
-            console.warn(e);
-          }
-          return null;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
     setTimeout(() => setCopiedField(null), 2000);
   };
 
   const resetForm = () => {
     setFormTitle('');
-    setFormCategory('General');
+    setFormCategoryId('');
     setFormUsername('');
     setFormPassword('');
     setFormWebsite('');
     setFormNotes('');
     setFormCardholder('');
     setFormCardNumber('');
+    setFormCardExpiryM('');
+    setFormCardExpiryY('');
     setFormCvv('');
     setFormContent('');
     setFormApiKey('');
     setFormApiService('');
+    setFormCustomFields([]);
+    setFormError(null);
     setIsEditing(false);
     setIsCreating(false);
+  };
+
+  const handleAddCustomField = () => {
+    setFormCustomFields((prev) => [
+      ...prev,
+      { id: makeCustomFieldId(), label: '', value: '', isSensitive: false }
+    ]);
+  };
+
+  const handleUpdateCustomField = (id: string, patch: Partial<CustomField>) => {
+    setFormCustomFields((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)));
+  };
+
+  const handleRemoveCustomField = (id: string) => {
+    setFormCustomFields((prev) => prev.filter((f) => f.id !== id));
   };
 
   const handleSaveForm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formTitle.trim()) return;
+    setFormError(null);
 
-    if (isEditing && selectedRecord) {
-      const updated: DecryptedRecord = {
-        ...selectedRecord,
-        title: formTitle,
-        category: formCategory,
-        notes: formNotes,
-        ...(formType === 'login' && {
-          username: formUsername,
-          password: formPassword,
-          website: formWebsite
-        }),
-        ...(formType === 'card' && {
-          cardholderName: formCardholder,
-          cardNumber: formCardNumber,
-          expiryMonth: formCardExpiryM,
-          expiryYear: formCardExpiryY,
-          cvv: formCvv
-        }),
-        ...(formType === 'note' && {
-          content: formContent
-        }),
-        ...(formType === 'api_key' && {
-          service: formApiService,
-          apiKey: formApiKey
-        })
-      } as DecryptedRecord;
-      await updateRecord(updated);
-    } else {
-      await addRecord({
-        type: formType,
-        title: formTitle,
-        category: formCategory,
-        notes: formNotes,
-        tags: [formCategory],
-        isFavorite: false,
-        isDeleted: false,
-        ...(formType === 'login' && {
-          username: formUsername,
-          password: formPassword,
-          website: formWebsite
-        }),
-        ...(formType === 'card' && {
-          cardholderName: formCardholder,
-          cardNumber: formCardNumber,
-          expiryMonth: formCardExpiryM,
-          expiryYear: formCardExpiryY,
-          cvv: formCvv
-        }),
-        ...(formType === 'note' && {
-          content: formContent
-        }),
-        ...(formType === 'api_key' && {
-          service: formApiService,
-          apiKey: formApiKey
-        })
-      } as any);
+    const cleanedCustomFields = formCustomFields
+      .filter((f) => f.label.trim() || f.value.trim())
+      .map((f) => ({ ...f, label: f.label.trim() || 'Field' }));
+
+    const selectedCat = formCategoryId ? categoryMap.get(formCategoryId) : undefined;
+
+    try {
+      if (isEditing && selectedRecord) {
+        const updated: DecryptedRecord = {
+          ...selectedRecord,
+          title: formTitle.trim(),
+          categoryId: formCategoryId || undefined,
+          category: selectedCat ? selectedCat.name : '',
+          notes: formNotes,
+          customFields: cleanedCustomFields,
+          ...(formType === 'login' && {
+            username: formUsername,
+            password: formPassword,
+            website: formWebsite
+          }),
+          ...(formType === 'card' && {
+            cardholderName: formCardholder,
+            cardNumber: formCardNumber,
+            expiryMonth: formCardExpiryM,
+            expiryYear: formCardExpiryY,
+            cvv: formCvv
+          }),
+          ...(formType === 'note' && {
+            content: formContent
+          }),
+          ...(formType === 'api_key' && {
+            service: formApiService,
+            apiKey: formApiKey
+          })
+        } as DecryptedRecord;
+        await updateRecord(updated);
+      } else {
+        await addRecord({
+          type: formType,
+          title: formTitle.trim(),
+          categoryId: formCategoryId || undefined,
+          category: selectedCat ? selectedCat.name : '',
+          notes: formNotes,
+          tags: [],
+          isFavorite: false,
+          isDeleted: false,
+          customFields: cleanedCustomFields,
+          ...(formType === 'login' && {
+            username: formUsername,
+            password: formPassword,
+            website: formWebsite
+          }),
+          ...(formType === 'card' && {
+            cardholderName: formCardholder,
+            cardNumber: formCardNumber,
+            expiryMonth: formCardExpiryM,
+            expiryYear: formCardExpiryY,
+            cvv: formCvv
+          }),
+          ...(formType === 'note' && {
+            content: formContent
+          }),
+          ...(formType === 'api_key' && {
+            service: formApiService,
+            apiKey: formApiKey
+          })
+        } as any);
+      }
+
+      resetForm();
+    } catch (err: any) {
+      setFormError(err?.message || 'Failed to save item');
     }
-
-    resetForm();
   };
 
   const handleEditClick = (record: DecryptedRecord) => {
     setFormType(record.type);
     setFormTitle(record.title);
-    setFormCategory(record.category || 'General');
+    setFormCategoryId(record.categoryId && categoryMap.has(record.categoryId) ? record.categoryId : '');
     setFormNotes(record.notes || '');
+    setFormCustomFields(record.customFields ? [...record.customFields] : []);
+    setFormError(null);
 
     if (record.type === 'login') {
       const l = record as LoginCredential;
@@ -209,8 +296,8 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
       const c = record as PaymentCard;
       setFormCardholder(c.cardholderName || '');
       setFormCardNumber(c.cardNumber || '');
-      setFormCardExpiryM(c.expiryMonth || '12');
-      setFormCardExpiryY(c.expiryYear || '2028');
+      setFormCardExpiryM(c.expiryMonth || '');
+      setFormCardExpiryY(c.expiryYear || '');
       setFormCvv(c.cvv || '');
     } else if (record.type === 'note') {
       const n = record as SecureNote;
@@ -225,43 +312,98 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
     setIsCreating(false);
   };
 
+  const handleCreateOrUpdateCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCatName.trim()) return;
+    if (editingCategory) {
+      await updateCategory(editingCategory.id, { name: newCatName.trim(), color: newCatColor });
+      setEditingCategory(null);
+    } else {
+      await addCategory(newCatName.trim(), newCatColor);
+    }
+    setNewCatName('');
+    setNewCatColor(CATEGORY_COLORS[0]);
+  };
+
   const getTypeIcon = (type: RecordType) => {
     switch (type) {
-      case 'login': return KeyRound;
-      case 'card': return CreditCard;
-      case 'note': return FileText;
-      case 'api_key': return Terminal;
+      case 'login':
+        return KeyRound;
+      case 'card':
+        return CreditCard;
+      case 'note':
+        return FileText;
+      case 'api_key':
+        return Terminal;
     }
   };
 
+  const memMb = activeVault?.kdfParams?.memlimit
+    ? Math.round(activeVault.kdfParams.memlimit / (1024 * 1024))
+    : 64;
+  const ops = activeVault?.kdfParams?.opslimit ?? 3;
+
   return (
     <div className="space-y-6">
-      {/* Action Header & Filter Controls */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-display font-bold text-white flex items-center gap-2">
-            <span>Credential Vault</span>
-            <span className="text-xs font-mono px-2 py-0.5 rounded bg-cyber-primary/20 text-cyber-cyan border border-cyber-primary/30">
-              {filteredRecords.length} items
+      {/* Live Vault Overview Strip */}
+      <div className="p-5 rounded-2xl bg-cyber-card border border-cyber-border shadow-cyber-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span
+              className="w-3 h-3 rounded-full"
+              style={{ backgroundColor: activeVault?.color || '#2F6BFF' }}
+            />
+            <h1 className="text-xl sm:text-2xl font-display font-bold text-white">
+              {activeVault?.name || 'Vault'}
+            </h1>
+            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-cyber-primary/20 text-cyber-cyan border border-cyber-primary/30">
+              {activeRecords.length} items
             </span>
-          </h1>
-          <p className="text-xs text-cyber-muted font-mono mt-0.5">
-            Encrypted with XChaCha20-Poly1305 with individual 24-byte nonces
+          </div>
+          <p className="text-[11px] text-cyber-muted font-mono">
+            Argon2id ({memMb}MB, {ops} passes) • XChaCha20-Poly1305 • Worker-Isolated DEK
           </p>
         </div>
 
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono text-xs">
+          <div className="px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border">
+            <span className="text-[10px] text-cyber-muted block">Health Score</span>
+            <span className="text-sm font-bold text-cyber-cyan">{analytics.securityScore}/100</span>
+          </div>
+          <div className="px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border">
+            <span className="text-[10px] text-cyber-muted block">Logins</span>
+            <span className="text-sm font-bold text-white">{analytics.loginCount}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('health')}
+            className="px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border hover:border-cyber-warning/50 text-left transition-colors"
+          >
+            <span className="text-[10px] text-cyber-muted block">Issues</span>
+            <span className={`text-sm font-bold ${analytics.issues.length > 0 ? 'text-cyber-warning' : 'text-cyber-success'}`}>
+              {analytics.issues.length} flagged
+            </span>
+          </button>
+          <div className="px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border">
+            <span className="text-[10px] text-cyber-muted block">Categories</span>
+            <span className="text-sm font-bold text-white">{categories.length}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Action Toolbar */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Clipboard clear timer badge */}
           {clipboardTimer !== null && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyber-warning/15 border border-cyber-warning/40 text-cyber-warning text-xs font-mono animate-pulse">
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyber-warning/15 border border-cyber-warning/40 text-cyber-warning text-xs font-mono">
               <Clock className="w-3.5 h-3.5" />
               <span>Clearing clipboard in {clipboardTimer}s</span>
             </div>
           )}
 
-          {/* View Mode Toggle */}
           <div className="flex items-center rounded-lg bg-cyber-card border border-cyber-border p-0.5">
             <button
+              type="button"
               onClick={() => setViewMode('master-detail')}
               className={`p-1.5 rounded ${viewMode === 'master-detail' ? 'bg-cyber-primary text-white' : 'text-cyber-muted hover:text-white'}`}
               title="Master-Detail View"
@@ -269,29 +411,30 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
               <LayoutList className="w-4 h-4" />
             </button>
             <button
+              type="button"
               onClick={() => setViewMode('grid')}
               className={`p-1.5 rounded ${viewMode === 'grid' ? 'bg-cyber-primary text-white' : 'text-cyber-muted hover:text-white'}`}
-              title="Grid Cards View"
+              title="Grid View"
             >
               <LayoutGrid className="w-4 h-4" />
             </button>
           </div>
 
-          {/* Favorites Filter Toggle */}
           <button
+            type="button"
             onClick={() => setOnlyFavorites(!onlyFavorites)}
             className={`px-3 py-1.5 rounded-lg border text-xs font-mono flex items-center gap-1.5 transition-colors ${
               onlyFavorites
                 ? 'bg-cyber-warning/20 border-cyber-warning text-cyber-warning font-bold'
                 : 'bg-cyber-card border-cyber-border text-cyber-muted hover:text-white'
             }`}
-            title="Filter Starred Favorites"
           >
             <Star className={`w-3.5 h-3.5 ${onlyFavorites ? 'fill-cyber-warning text-cyber-warning' : ''}`} />
             <span>Favorites</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setShowTrash(!showTrash)}
             className={`px-3 py-1.5 rounded-lg border text-xs font-mono flex items-center gap-1.5 transition-colors ${
               showTrash
@@ -304,16 +447,26 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
           </button>
 
           <button
-            onClick={() => {
-              resetForm();
-              setIsCreating(true);
-            }}
-            className="px-4 py-2 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover text-white text-xs font-mono font-bold transition-all flex items-center gap-1.5 shadow-cyber-sm"
+            type="button"
+            onClick={() => setShowCategoryManager(true)}
+            className="px-3 py-1.5 rounded-lg border bg-cyber-card border-cyber-border text-cyber-muted hover:text-cyber-cyan text-xs font-mono flex items-center gap-1.5 transition-colors"
           >
-            <Plus className="w-4 h-4" />
-            <span>Add Credential</span>
+            <Tag className="w-3.5 h-3.5" />
+            <span>Categories</span>
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            resetForm();
+            setIsCreating(true);
+          }}
+          className="px-4 py-2 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover text-white text-xs font-mono font-bold transition-all flex items-center gap-1.5 shadow-cyber-sm self-start md:self-auto"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Add Item</span>
+        </button>
       </div>
 
       {/* Search & Filter Bar */}
@@ -324,7 +477,7 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by title, username, category..."
+            placeholder="Search by title, username, category, custom field..."
             className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-cyber-card border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs"
           />
         </div>
@@ -345,30 +498,31 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
 
         <div className="sm:col-span-3">
           <select
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
+            value={selectedCategoryId}
+            onChange={(e) => setSelectedCategoryId(e.target.value)}
             className="w-full px-3 py-2.5 rounded-xl bg-cyber-card border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs"
           >
             <option value="ALL">All Categories</option>
+            <option value="UNCATEGORIZED">Uncategorized</option>
             {categories.map((c) => (
-              <option key={c} value={c}>
-                {c}
+              <option key={c.id} value={c.id}>
+                {c.name}
               </option>
             ))}
           </select>
         </div>
       </div>
 
-      {/* Main Content Area */}
+      {/* Create / Edit Modal Panel */}
       {isCreating || isEditing ? (
-        /* Create / Edit Form Modal / Panel */
         <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-cyan/30 shadow-cyber">
           <div className="flex items-center justify-between pb-4 border-b border-cyber-border mb-6">
             <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">
               <Plus className="w-5 h-5 text-cyber-cyan" />
-              <span>{isEditing ? 'Edit Credential' : 'Create New Encrypted Credential'}</span>
+              <span>{isEditing ? 'Edit Item' : 'Create Encrypted Item'}</span>
             </h2>
             <button
+              type="button"
               onClick={resetForm}
               className="text-xs font-mono text-cyber-muted hover:text-white"
             >
@@ -376,19 +530,25 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
             </button>
           </div>
 
+          {formError && (
+            <div className="mb-4 p-3 rounded-xl bg-cyber-danger/10 border border-cyber-danger/40 text-cyber-danger text-xs font-mono flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+
           <form onSubmit={handleSaveForm} className="space-y-4">
-            {/* Record Type Selector */}
             {!isEditing && (
               <div>
                 <label className="block text-xs font-mono text-cyber-muted uppercase tracking-wider mb-2">
-                  Credential Type
+                  Item Type
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs">
                   {[
                     { id: 'login', label: 'Login', icon: KeyRound },
                     { id: 'card', label: 'Payment Card', icon: CreditCard },
                     { id: 'note', label: 'Secure Note', icon: FileText },
-                    { id: 'api_key', label: 'API Key', icon: Terminal },
+                    { id: 'api_key', label: 'API Key', icon: Terminal }
                   ].map((t) => {
                     const Icon = t.icon;
                     return (
@@ -420,27 +580,40 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                   type="text"
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
-                  placeholder="e.g. AWS Production, ProtonMail"
+                  placeholder="Item title"
                   required
                   className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs font-mono"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-mono text-cyber-muted uppercase tracking-wider mb-2">
-                  Category
-                </label>
-                <input
-                  type="text"
-                  value={formCategory}
-                  onChange={(e) => setFormCategory(e.target.value)}
-                  placeholder="e.g. Infrastructure, Finance, Personal"
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-xs font-mono text-cyber-muted uppercase tracking-wider">
+                    Category
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowCategoryManager(true)}
+                    className="text-[11px] font-mono text-cyber-cyan hover:underline"
+                  >
+                    Manage Categories
+                  </button>
+                </div>
+                <select
+                  value={formCategoryId}
+                  onChange={(e) => setFormCategoryId(e.target.value)}
                   className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs font-mono"
-                />
+                >
+                  <option value="">Uncategorized</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
-            {/* Login Specific Fields */}
             {formType === 'login' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -452,7 +625,7 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                       type="text"
                       value={formUsername}
                       onChange={(e) => setFormUsername(e.target.value)}
-                      placeholder="user@domain.com"
+                      placeholder="Username or email"
                       className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs font-mono"
                     />
                   </div>
@@ -471,7 +644,7 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                         className="text-[11px] font-mono text-cyber-cyan hover:underline flex items-center gap-1"
                       >
                         <RefreshCw className="w-3 h-3" />
-                        <span>C-Generate</span>
+                        <span>Generate</span>
                       </button>
                     </div>
                     <input
@@ -499,7 +672,6 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
               </div>
             )}
 
-            {/* Card Specific Fields */}
             {formType === 'card' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -511,11 +683,9 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                       type="text"
                       value={formCardholder}
                       onChange={(e) => setFormCardholder(e.target.value)}
-                      placeholder="Full Name as on card"
-                      className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs font-mono"
+                      className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
                     />
                   </div>
-
                   <div>
                     <label className="block text-xs font-mono text-cyber-muted uppercase tracking-wider mb-2">
                       Card Number
@@ -524,55 +694,37 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                       type="text"
                       value={formCardNumber}
                       onChange={(e) => setFormCardNumber(e.target.value)}
-                      placeholder="4000 1234 5678 9010"
-                      className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs font-mono"
+                      className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
                     />
                   </div>
                 </div>
-
                 <div className="grid grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-xs font-mono text-cyber-muted uppercase tracking-wider mb-2">
-                      Month
-                    </label>
-                    <input
-                      type="text"
-                      value={formCardExpiryM}
-                      onChange={(e) => setFormCardExpiryM(e.target.value)}
-                      placeholder="12"
-                      className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-mono text-cyber-muted uppercase tracking-wider mb-2">
-                      Year
-                    </label>
-                    <input
-                      type="text"
-                      value={formCardExpiryY}
-                      onChange={(e) => setFormCardExpiryY(e.target.value)}
-                      placeholder="2028"
-                      className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-mono text-cyber-muted uppercase tracking-wider mb-2">
-                      CVV
-                    </label>
-                    <input
-                      type="password"
-                      value={formCvv}
-                      onChange={(e) => setFormCvv(e.target.value)}
-                      placeholder="123"
-                      maxLength={4}
-                      className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
-                    />
-                  </div>
+                  <input
+                    type="text"
+                    value={formCardExpiryM}
+                    onChange={(e) => setFormCardExpiryM(e.target.value)}
+                    placeholder="MM"
+                    className="px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
+                  />
+                  <input
+                    type="text"
+                    value={formCardExpiryY}
+                    onChange={(e) => setFormCardExpiryY(e.target.value)}
+                    placeholder="YYYY"
+                    className="px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
+                  />
+                  <input
+                    type="password"
+                    value={formCvv}
+                    onChange={(e) => setFormCvv(e.target.value)}
+                    placeholder="CVV"
+                    maxLength={4}
+                    className="px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
+                  />
                 </div>
               </div>
             )}
 
-            {/* Note Specific Fields */}
             {formType === 'note' && (
               <div>
                 <label className="block text-xs font-mono text-cyber-muted uppercase tracking-wider mb-2">
@@ -581,14 +733,12 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                 <textarea
                   value={formContent}
                   onChange={(e) => setFormContent(e.target.value)}
-                  placeholder="Enter private notes, recovery seed phrases, private SSH keys..."
                   rows={5}
-                  className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs font-mono"
+                  className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
                 />
               </div>
             )}
 
-            {/* API Key Specific Fields */}
             {formType === 'api_key' && (
               <div className="space-y-4">
                 <div>
@@ -599,8 +749,7 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                     type="text"
                     value={formApiService}
                     onChange={(e) => setFormApiService(e.target.value)}
-                    placeholder="e.g. OpenAI, Stripe, Cloudflare"
-                    className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs font-mono"
+                    className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
                   />
                 </div>
                 <div>
@@ -611,21 +760,72 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                     type="text"
                     value={formApiKey}
                     onChange={(e) => setFormApiKey(e.target.value)}
-                    placeholder="sk_live_..."
-                    className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs font-mono"
+                    className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
                   />
                 </div>
               </div>
             )}
 
+            {/* Custom Fields Section */}
+            <div className="space-y-2.5 pt-2 border-t border-cyber-border/50">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-mono text-cyber-muted uppercase tracking-wider">
+                  Custom Key-Value Fields
+                </span>
+                <button
+                  type="button"
+                  onClick={handleAddCustomField}
+                  className="text-xs font-mono text-cyber-cyan hover:underline flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Field</span>
+                </button>
+              </div>
+
+              {formCustomFields.map((cf) => (
+                <div key={cf.id} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center font-mono text-xs">
+                  <input
+                    type="text"
+                    value={cf.label}
+                    onChange={(e) => handleUpdateCustomField(cf.id, { label: e.target.value })}
+                    placeholder="Field label"
+                    className="sm:col-span-4 px-3 py-2 rounded-lg bg-cyber-bg border border-cyber-border text-white"
+                  />
+                  <input
+                    type={cf.isSensitive ? 'password' : 'text'}
+                    value={cf.value}
+                    onChange={(e) => handleUpdateCustomField(cf.id, { value: e.target.value })}
+                    placeholder="Value"
+                    className="sm:col-span-5 px-3 py-2 rounded-lg bg-cyber-bg border border-cyber-border text-white"
+                  />
+                  <label className="sm:col-span-2 flex items-center gap-1.5 text-[11px] text-cyber-muted cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={cf.isSensitive}
+                      onChange={(e) => handleUpdateCustomField(cf.id, { isSensitive: e.target.checked })}
+                      className="w-3.5 h-3.5 rounded bg-cyber-bg border-cyber-border"
+                    />
+                    <span>Secret</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveCustomField(cf.id)}
+                    className="sm:col-span-1 p-1.5 rounded-lg text-cyber-muted hover:text-cyber-danger flex justify-center"
+                    title="Remove field"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+
             <div>
               <label className="block text-xs font-mono text-cyber-muted uppercase tracking-wider mb-2">
-                Additional Notes
+                Notes
               </label>
               <textarea
                 value={formNotes}
                 onChange={(e) => setFormNotes(e.target.value)}
-                placeholder="Optional notes (encrypted along with record payload)"
                 rows={2}
                 className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
               />
@@ -643,25 +843,57 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                 type="submit"
                 className="px-6 py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover text-white font-mono text-xs font-bold transition-all shadow-cyber-sm"
               >
-                {isEditing ? 'Save Changes' : 'Seal & Encrypt Record'}
+                {isEditing ? 'Save Changes' : 'Seal & Encrypt Item'}
               </button>
             </div>
           </form>
         </div>
+      ) : activeRecords.length === 0 && !showTrash ? (
+        /* Genuine Empty State */
+        <div className="p-12 rounded-2xl bg-cyber-card border border-cyber-border text-center space-y-4 font-mono">
+          <ShieldCheck className="w-12 h-12 text-cyber-cyan mx-auto opacity-80" />
+          <div className="space-y-1">
+            <h2 className="text-lg font-display font-bold text-white">Your Vault Is Empty</h2>
+            <p className="text-xs text-cyber-muted max-w-md mx-auto">
+              Add your first encrypted credential, secure note, payment card, or API key, or import an existing `.vfvault` backup.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                resetForm();
+                setIsCreating(true);
+              }}
+              className="px-5 py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover text-white text-xs font-bold flex items-center gap-2"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add your first item</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('backup')}
+              className="px-5 py-2.5 rounded-xl bg-cyber-bg hover:bg-cyber-elevated border border-cyber-border text-cyber-cyan text-xs font-bold flex items-center gap-2"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Import backup</span>
+            </button>
+          </div>
+        </div>
       ) : viewMode === 'master-detail' ? (
-        /* MASTER-DETAIL VIEW */
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-[500px]">
-          {/* Master List (Left) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-[460px]">
+          {/* Left Item List */}
           <div className="lg:col-span-5 p-3 rounded-2xl bg-cyber-card border border-cyber-border flex flex-col">
-            <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 max-h-[620px]">
+            <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 max-h-[600px]">
               {filteredRecords.length === 0 ? (
                 <div className="text-center py-16 text-cyber-muted font-mono text-xs">
-                  No records match query.
+                  No items match your current filter.
                 </div>
               ) : (
                 filteredRecords.map((r) => {
                   const Icon = getTypeIcon(r.type);
                   const isSelected = selectedRecord?.id === r.id;
+                  const isFav = Boolean(r.isFavorite ?? r.favorite);
 
                   return (
                     <div
@@ -682,13 +914,13 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                             {r.title}
                           </div>
                           <div className="font-mono text-[11px] text-cyber-muted truncate">
-                            {r.type === 'login' ? (r as LoginCredential).username : r.category}
+                            {r.type === 'login' ? (r as LoginCredential).username || resolveCategoryLabel(r) : resolveCategoryLabel(r)}
                           </div>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {r.isFavorite && <Star className="w-3.5 h-3.5 text-cyber-warning fill-cyber-warning" />}
+                        {isFav && <Star className="w-3.5 h-3.5 text-cyber-warning fill-cyber-warning" />}
                         <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-cyber-card border border-cyber-border text-cyber-muted uppercase">
                           {r.type}
                         </span>
@@ -700,11 +932,10 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
             </div>
           </div>
 
-          {/* Selected Record Detail Panel (Right) */}
+          {/* Right Detail Panel */}
           <div className="lg:col-span-7 p-6 rounded-2xl bg-cyber-card border border-cyber-border flex flex-col justify-between">
             {selectedRecord ? (
               <div className="space-y-6">
-                {/* Detail Header */}
                 <div className="flex items-start justify-between pb-4 border-b border-cyber-border">
                   <div className="flex items-center gap-3">
                     <div className="p-3 rounded-xl bg-cyber-primary/20 text-cyber-cyan border border-cyber-primary/30">
@@ -715,30 +946,52 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                         {selectedRecord.title}
                       </h2>
                       <div className="flex items-center gap-2 mt-0.5 text-xs font-mono text-cyber-muted">
-                        <span>Category: {selectedRecord.category}</span>
+                        <span>{resolveCategoryLabel(selectedRecord)}</span>
                         <span>•</span>
-                        <span>Updated: {new Date(selectedRecord.updatedAt).toLocaleDateString()}</span>
+                        <span>Updated {new Date(selectedRecord.updatedAt).toLocaleDateString()}</span>
                       </div>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-1.5">
+                    {showTrash && (
+                      <button
+                        type="button"
+                        onClick={() => void restoreRecord(selectedRecord.id)}
+                        className="p-2 rounded-lg border border-cyber-border hover:bg-cyber-elevated text-cyber-success"
+                        title="Restore from Trash"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                      </button>
+                    )}
                     <button
-                      onClick={() => updateRecord({ ...selectedRecord, isFavorite: !selectedRecord.isFavorite })}
+                      type="button"
+                      onClick={() => {
+                        const nextFav = !(selectedRecord.isFavorite ?? selectedRecord.favorite);
+                        void updateRecord({ ...selectedRecord, isFavorite: nextFav, favorite: nextFav });
+                      }}
                       className="p-2 rounded-lg border border-cyber-border hover:bg-cyber-elevated text-cyber-muted hover:text-cyber-warning transition-colors"
                       title="Toggle Favorite"
                     >
-                      <Star className={`w-4 h-4 ${selectedRecord.isFavorite ? 'text-cyber-warning fill-cyber-warning' : ''}`} />
+                      <Star
+                        className={`w-4 h-4 ${
+                          selectedRecord.isFavorite ?? selectedRecord.favorite
+                            ? 'text-cyber-warning fill-cyber-warning'
+                            : ''
+                        }`}
+                      />
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleEditClick(selectedRecord)}
                       className="p-2 rounded-lg border border-cyber-border hover:bg-cyber-elevated text-cyber-muted hover:text-white transition-colors"
-                      title="Edit Record"
+                      title="Edit Item"
                     >
                       <Edit className="w-4 h-4" />
                     </button>
                     <button
-                      onClick={() => deleteRecord(selectedRecord.id, showTrash)}
+                      type="button"
+                      onClick={() => void deleteRecord(selectedRecord.id, showTrash)}
                       className="p-2 rounded-lg border border-cyber-border hover:bg-cyber-danger/20 text-cyber-muted hover:text-cyber-danger transition-colors"
                       title={showTrash ? 'Permanently Delete' : 'Move to Trash'}
                     >
@@ -747,7 +1000,6 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                   </div>
                 </div>
 
-                {/* Detail Fields */}
                 <div className="space-y-4 font-mono text-xs">
                   {selectedRecord.type === 'login' && (() => {
                     const l = selectedRecord as LoginCredential;
@@ -760,8 +1012,10 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                           </div>
                           {l.username && (
                             <button
-                              onClick={() => handleCopy(l.username, 'username')}
+                              type="button"
+                              onClick={() => void handleCopy(l.username, 'username', false)}
                               className="p-1.5 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-cyber-cyan transition-colors"
+                              title="Copy Username"
                             >
                               {copiedField === 'username' ? <Check className="w-3.5 h-3.5 text-cyber-success" /> : <Copy className="w-3.5 h-3.5" />}
                             </button>
@@ -777,14 +1031,17 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                           </div>
                           <div className="flex items-center gap-1.5">
                             <button
+                              type="button"
                               onClick={() => setRevealedIds({ ...revealedIds, [l.id]: !revealedIds[l.id] })}
                               className="p-1.5 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-white transition-colors"
                             >
                               {revealedIds[l.id] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                             </button>
                             <button
-                              onClick={() => handleCopy(l.password, 'password')}
+                              type="button"
+                              onClick={() => void handleCopy(l.password, 'password', true)}
                               className="p-1.5 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-cyber-cyan transition-colors"
+                              title="Copy Password (auto-clears)"
                             >
                               {copiedField === 'password' ? <Check className="w-3.5 h-3.5 text-cyber-success" /> : <Copy className="w-3.5 h-3.5" />}
                             </button>
@@ -831,17 +1088,39 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                           <span className="text-cyber-muted">Cardholder:</span>
                           <span className="text-white font-bold">{c.cardholderName}</span>
                         </div>
-                        <div className="flex justify-between">
+                        <div className="flex justify-between items-center">
                           <span className="text-cyber-muted">Card Number:</span>
-                          <span className="text-cyber-cyan font-bold tracking-widest">{c.cardNumber}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-cyber-cyan font-bold tracking-widest">
+                              {revealedIds[c.id] ? c.cardNumber : '•••• •••• •••• ' + c.cardNumber.slice(-4)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopy(c.cardNumber, 'cardnum', true)}
+                              className="p-1 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-cyber-cyan"
+                            >
+                              {copiedField === 'cardnum' ? <Check className="w-3 h-3 text-cyber-success" /> : <Copy className="w-3 h-3" />}
+                            </button>
+                          </div>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-cyber-muted">Expires:</span>
                           <span className="text-white">{c.expiryMonth}/{c.expiryYear}</span>
                         </div>
-                        <div className="flex justify-between">
+                        <div className="flex justify-between items-center">
                           <span className="text-cyber-muted">CVV:</span>
-                          <span className="text-cyber-warning font-bold">•••</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-cyber-warning font-bold">
+                              {revealedIds[c.id] ? c.cvv : '•••'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setRevealedIds({ ...revealedIds, [c.id]: !revealedIds[c.id] })}
+                              className="p-1 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-white"
+                            >
+                              {revealedIds[c.id] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                            </button>
+                          </div>
                         </div>
                       </div>
                     );
@@ -864,13 +1143,15 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
                             <button
+                              type="button"
                               onClick={() => setRevealedIds({ ...revealedIds, [a.id]: !revealedIds[a.id] })}
                               className="p-1.5 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-white"
                             >
                               {revealedIds[a.id] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                             </button>
                             <button
-                              onClick={() => handleCopy(a.apiKey, 'apikey')}
+                              type="button"
+                              onClick={() => void handleCopy(a.apiKey, 'apikey', true)}
                               className="p-1.5 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-cyber-cyan"
                             >
                               {copiedField === 'apikey' ? <Check className="w-3.5 h-3.5 text-cyber-success" /> : <Copy className="w-3.5 h-3.5" />}
@@ -881,6 +1162,47 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                     );
                   })()}
 
+                  {selectedRecord.customFields && selectedRecord.customFields.length > 0 && (
+                    <div className="space-y-2">
+                      <span className="text-[10px] text-cyber-muted uppercase block">Custom Fields</span>
+                      {selectedRecord.customFields.map((cf) => {
+                        const fieldKey = `${selectedRecord.id}_${cf.id}`;
+                        const shown = !cf.isSensitive || revealedIds[fieldKey];
+                        return (
+                          <div
+                            key={cf.id}
+                            className="p-3 rounded-xl bg-cyber-bg border border-cyber-border flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <span className="text-[10px] text-cyber-muted block">{cf.label}</span>
+                              <span className="text-white font-bold break-all">
+                                {shown ? cf.value : '••••••••••••'}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              {cf.isSensitive && (
+                                <button
+                                  type="button"
+                                  onClick={() => setRevealedIds({ ...revealedIds, [fieldKey]: !revealedIds[fieldKey] })}
+                                  className="p-1.5 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-white"
+                                >
+                                  {shown ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => void handleCopy(cf.value, fieldKey, cf.isSensitive)}
+                                className="p-1.5 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-cyber-cyan"
+                              >
+                                {copiedField === fieldKey ? <Check className="w-3 h-3 text-cyber-success" /> : <Copy className="w-3 h-3" />}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
                   {selectedRecord.notes && (
                     <div className="p-3.5 rounded-xl bg-cyber-bg/60 border border-cyber-border">
                       <span className="text-[10px] text-cyber-muted uppercase block mb-1">Notes</span>
@@ -890,27 +1212,15 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                     </div>
                   )}
                 </div>
-
-                {/* Cryptographic envelope proof footer */}
-                <div className="p-3 rounded-xl bg-cyber-bgSecondary/60 border border-cyber-border/60 text-[11px] font-mono text-cyber-muted space-y-1">
-                  <div className="flex items-center gap-1.5 text-cyber-cyan">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Envelope Verification</span>
-                  </div>
-                  <div className="text-[10px]">
-                    Record ID: <span className="text-cyber-text">{selectedRecord.id}</span>
-                  </div>
-                </div>
               </div>
             ) : (
               <div className="h-full flex flex-col items-center justify-center text-cyber-muted text-xs font-mono py-24">
-                Select a credential on the left to inspect details.
+                Select an item on the left to view details.
               </div>
             )}
           </div>
         </div>
       ) : (
-        /* GRID VIEW */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredRecords.map((r) => {
             const Icon = getTypeIcon(r.type);
@@ -928,18 +1238,15 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                       {r.type}
                     </span>
                   </div>
-
-                  <h3 className="font-display font-bold text-base text-white truncate">
-                    {r.title}
-                  </h3>
-
+                  <h3 className="font-display font-bold text-base text-white truncate">{r.title}</h3>
                   <p className="font-mono text-xs text-cyber-muted truncate">
-                    {r.type === 'login' ? (r as LoginCredential).username : r.category}
+                    {r.type === 'login' ? (r as LoginCredential).username || resolveCategoryLabel(r) : resolveCategoryLabel(r)}
                   </p>
                 </div>
 
                 <div className="pt-3 border-t border-cyber-border/40 flex items-center justify-between font-mono text-xs">
                   <button
+                    type="button"
                     onClick={() => {
                       setSelectedRecordId(r.id);
                       setViewMode('master-detail');
@@ -949,19 +1256,18 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
                     <span>Inspect</span>
                     <ArrowRight className="w-3 h-3" />
                   </button>
-
                   <div className="flex items-center gap-2">
                     <button
+                      type="button"
                       onClick={() => handleEditClick(r)}
                       className="text-cyber-muted hover:text-white"
-                      title="Edit"
                     >
                       <Edit className="w-3.5 h-3.5" />
                     </button>
                     <button
-                      onClick={() => deleteRecord(r.id, showTrash)}
+                      type="button"
+                      onClick={() => void deleteRecord(r.id, showTrash)}
                       className="text-cyber-muted hover:text-cyber-danger"
-                      title="Delete"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -970,6 +1276,104 @@ export const CredentialVault: React.FC<CredentialVaultProps> = ({ onNavigate, fi
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Encrypted Categories Manager Modal */}
+      {showCategoryManager && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+            onClick={() => setShowCategoryManager(false)}
+          />
+          <div className="relative z-50 w-full max-w-md rounded-2xl bg-cyber-bgSecondary border border-cyber-cyan/40 p-6 space-y-5 font-mono text-xs shadow-2xl">
+            <div className="flex items-center justify-between border-b border-cyber-border pb-3">
+              <div className="flex items-center gap-2 text-white font-bold text-sm">
+                <FolderPlus className="w-4 h-4 text-cyber-cyan" />
+                <span>Encrypted Vault Categories</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCategoryManager(false);
+                  setEditingCategory(null);
+                  setNewCatName('');
+                }}
+                className="text-cyber-muted hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateOrUpdateCategory} className="space-y-3">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newCatName}
+                  onChange={(e) => setNewCatName(e.target.value)}
+                  placeholder="Category name..."
+                  required
+                  className="flex-1 px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border text-white"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-cyber-primary text-white font-bold"
+                >
+                  {editingCategory ? 'Save' : 'Add'}
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                {CATEGORY_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setNewCatColor(c)}
+                    className={`w-6 h-6 rounded-full ${newCatColor === c ? 'ring-2 ring-white scale-110' : ''}`}
+                    style={{ backgroundColor: c }}
+                  />
+                ))}
+              </div>
+            </form>
+
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {categories.length === 0 ? (
+                <p className="text-cyber-muted text-center py-6">No custom categories yet.</p>
+              ) : (
+                categories.map((cat) => (
+                  <div
+                    key={cat.id}
+                    className="p-2.5 rounded-xl bg-cyber-bg border border-cyber-border flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-3 h-3 rounded-full" style={{ backgroundColor: cat.color }} />
+                      <span className="text-white font-bold">{cat.name}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingCategory(cat);
+                          setNewCatName(cat.name);
+                          setNewCatColor(cat.color);
+                        }}
+                        className="text-cyber-muted hover:text-white"
+                      >
+                        <Edit className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void deleteCategory(cat.id)}
+                        className="text-cyber-muted hover:text-cyber-danger"
+                        title="Delete category (items remain intact)"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

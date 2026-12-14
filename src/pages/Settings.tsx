@@ -229,6 +229,28 @@ export const Settings: React.FC<SettingsProps> = ({ onNavigate }) => {
             </div>
           </div>
         </div>
+
+        <div className="pt-4 border-t border-cyber-border/50">
+          <label className="block text-cyber-muted mb-2 uppercase">
+            App Shell Accent Color (Scoped to Vault Workspace)
+          </label>
+          <div className="flex items-center gap-3">
+            {['#22E3FF', '#2F6BFF', '#8B5CF6', '#22C55E', '#F59E0B'].map((color) => (
+              <button
+                key={color}
+                type="button"
+                onClick={() => updatePreferences({ accentColor: color })}
+                className={`w-7 h-7 rounded-full transition-transform ${
+                  (preferences.accentColor || '#22E3FF') === color
+                    ? 'scale-110 ring-2 ring-white'
+                    : 'hover:scale-105'
+                }`}
+                style={{ backgroundColor: color }}
+                aria-label={`Select accent color ${color}`}
+              />
+            ))}
+          </div>
+        </div>
       </div>
 
       {activeVault && (

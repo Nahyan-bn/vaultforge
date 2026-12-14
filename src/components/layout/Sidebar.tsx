@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import {
-  LayoutDashboard,
   KeyRound,
   Database,
   Lock,
   Download,
   Settings,
-  Star,
+  Radio,
   Shield,
   PanelLeftClose,
   PanelLeftOpen
@@ -45,48 +44,42 @@ export const Sidebar: React.FC<SidebarProps> = ({
     });
   };
 
+  // Exactly 5 streamlined core routes
   const navItems: NavItem[] = [
     {
-      id: 'dashboard',
-      label: 'Overview',
-      icon: LayoutDashboard,
-      requiresUnlock: true,
-      description: 'Vault summary & quick actions'
-    },
-    {
       id: 'vault',
-      label: 'Password Vault',
+      label: 'Vault',
       icon: Database,
       requiresUnlock: true,
-      description: 'All logins, secure notes, cards & API keys'
-    },
-    {
-      id: 'favorites',
-      label: 'Favorites',
-      icon: Star,
-      requiresUnlock: true,
-      description: 'Starred credentials'
+      description: 'Searchable items, categories & favorites'
     },
     {
       id: 'generator',
       label: 'Password Generator',
       icon: KeyRound,
       requiresUnlock: false,
-      description: 'CSPRNG password, passphrase & PIN generator'
+      description: 'CSPRNG password, passphrase & PIN studio'
+    },
+    {
+      id: 'health',
+      label: 'Password Health',
+      icon: Radio,
+      requiresUnlock: true,
+      description: 'Weak, reused & 180+ day old password audit'
     },
     {
       id: 'backup',
       label: 'Backup & Import',
       icon: Download,
       requiresUnlock: true,
-      description: 'Encrypted .vfvault export & restore'
+      description: 'Encrypted .vfvault export & atomic import'
     },
     {
       id: 'settings',
       label: 'Settings',
       icon: Settings,
       requiresUnlock: false,
-      description: 'Timeouts, master password & preferences'
+      description: 'Auto-lock timer, master password & preferences'
     }
   ];
 
@@ -99,7 +92,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="flex items-center justify-between px-3.5 py-3 border-b border-cyber-border/60">
         {!isCollapsed && (
           <span className="text-[10px] font-mono font-bold tracking-widest text-cyber-cyan uppercase">
-            NAVIGATION
+            WORKSPACE
           </span>
         )}
         <button

@@ -1,18 +1,29 @@
 /**
  * VAULTFORGE — Typed Web Worker Cryptographic Bridge
- * Connects the TypeScript Application Layer to the isolated WebAssembly Worker
+ * Strictly isolates raw DEK/KEK material inside the Web Worker (or in-process engine in Node test environments).
  */
 
+import { handleCryptoRequest } from './engine';
 import type {
   WorkerRequest,
   WorkerResponse,
-  TelemetryLog,
   KdfParams,
   WrappedKey,
-  EncryptedPayload
+  EncryptedPayload,
+  WorkerEncryptedRow,
+  BackupPackage,
+  PasswordGenOptions,
+  UnlockWorkerResult,
+  ImportBackupWorkerResult
 } from './types';
+import type { VaultCategory } from '../types/vault';
 
-type TelemetryListener = (telemetry: TelemetryLog) => void;
+function makeReqId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `req_${crypto.randomUUID()}`;
+  }
+  return `req_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+}
 
 class CryptoBridge {
   private worker: Worker | null = null;
@@ -20,7 +31,6 @@ class CryptoBridge {
     string,
     { resolve: (val: any) => void; reject: (err: any) => void }
   >();
-  private telemetryListeners = new Set<TelemetryListener>();
   private isInitialized = false;
 
   constructor() {
@@ -32,22 +42,14 @@ class CryptoBridge {
       return;
     }
 
-    // In Vite, import worker with worker constructor syntax
     this.worker = new Worker(new URL('./worker.ts', import.meta.url), {
       type: 'module'
     });
 
     this.worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
       const res = event.data;
-
-      // Broadcast telemetry to developer drawer / monitoring
-      if (res.telemetry) {
-        this.notifyTelemetry(res.telemetry);
-      }
-
       const pending = this.pendingRequests.get(res.id);
       if (!pending) return;
-
       this.pendingRequests.delete(res.id);
 
       if (res.success) {
@@ -58,126 +60,181 @@ class CryptoBridge {
     };
 
     this.worker.onerror = (err) => {
-      console.error('[VAULTFORGE C-WORKER ERROR]', err);
+      console.error('[VAULTFORGE WORKER ERROR]', err);
     };
   }
 
-  public onTelemetry(listener: TelemetryListener): () => void {
-    this.telemetryListeners.add(listener);
-    return () => this.telemetryListeners.delete(listener);
-  }
+  private async send<T>(req: Record<string, any>): Promise<T> {
+    const id = makeReqId();
+    const fullReq = { ...req, id } as WorkerRequest;
 
-  private notifyTelemetry(telemetry: TelemetryLog) {
-    for (const listener of this.telemetryListeners) {
-      try {
-        listener(telemetry);
-      } catch (e) {
-        console.error(e);
-      }
+    if (!this.worker) {
+      // Node / Vitest fallback where Web Workers are unavailable
+      const res = await handleCryptoRequest(fullReq);
+      if (res.success) return res.data as T;
+      throw new Error(res.error || 'Cryptographic engine error');
     }
-  }
 
-  private send<T>(req: any): Promise<T> {
     return new Promise((resolve, reject) => {
-      if (!this.worker) {
-        return reject(new Error('Cryptographic worker is not initialized'));
-      }
-      const id = `req_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
       this.pendingRequests.set(id, { resolve, reject });
-      this.worker.postMessage({ ...req, id } as WorkerRequest);
+      this.worker!.postMessage(fullReq);
     });
   }
 
   public async init(): Promise<{ versionMajor: number; ready: boolean }> {
     if (this.isInitialized) return { versionMajor: 26, ready: true };
-    const res = await this.send<{ versionMajor: number; ready: boolean }>({
-      type: 'INIT'
-    });
+    const res = await this.send<{ versionMajor: number; ready: boolean }>({ type: 'INIT' });
     this.isInitialized = true;
     return res;
   }
 
   public async calibrateKdf(targetMs = 300): Promise<KdfParams & { benchmarkDurationMs: number }> {
-    return this.send<KdfParams & { benchmarkDurationMs: number }>({
-      type: 'CALIBRATE_KDF',
-      targetMs
-    });
+    return this.send({ type: 'CALIBRATE_KDF', targetMs });
   }
 
-  public async deriveKek(
+  public async createVault(
+    vaultId: string,
     password: string,
-    saltHex: string,
-    params: KdfParams
-  ): Promise<{ kekHex: string }> {
-    return this.send<{ kekHex: string }>({
-      type: 'DERIVE_KEK',
+    customKdfParams?: Partial<KdfParams>
+  ): Promise<{
+    saltHex: string;
+    kdfParams: KdfParams;
+    primaryWrappedDek: WrappedKey;
+    recoveryWrappedDek: WrappedKey;
+    recoveryKeyHex: string;
+  }> {
+    return this.send({
+      type: 'CREATE_VAULT',
+      vaultId,
       password,
+      customKdfParams
+    });
+  }
+
+  public async unlockWithPassword(
+    vaultId: string,
+    saltHex: string,
+    kdfParams: KdfParams,
+    primaryWrappedDek: WrappedKey,
+    password: string,
+    rows: WorkerEncryptedRow[]
+  ): Promise<UnlockWorkerResult> {
+    return this.send({
+      type: 'UNLOCK_WITH_PASSWORD',
+      vaultId,
       saltHex,
-      params
+      kdfParams,
+      primaryWrappedDek,
+      password,
+      rows
     });
   }
 
-  public async generateDek(): Promise<{ dekHex: string }> {
-    return this.send<{ dekHex: string }>({
-      type: 'GENERATE_DEK'
-    });
-  }
-
-  public async wrapKey(
-    dekHex: string,
-    kekHex: string,
-    context = 'VAULTFORGE_DEK_ENVELOPE_V1'
-  ): Promise<{ wrapped: WrappedKey }> {
-    return this.send<{ wrapped: WrappedKey }>({
-      type: 'WRAP_KEY',
-      dekHex,
-      kekHex,
-      context
-    });
-  }
-
-  public async unwrapKey(
-    wrapped: WrappedKey,
-    kekHex: string,
-    context = 'VAULTFORGE_DEK_ENVELOPE_V1'
-  ): Promise<{ dekHex: string }> {
-    return this.send<{ dekHex: string }>({
-      type: 'UNWRAP_KEY',
-      wrapped,
-      kekHex,
-      context
+  public async unlockWithRecovery(
+    vaultId: string,
+    saltHex: string,
+    recoveryWrappedDek: WrappedKey,
+    recoveryKeyHex: string,
+    rows: WorkerEncryptedRow[]
+  ): Promise<UnlockWorkerResult> {
+    return this.send({
+      type: 'UNLOCK_WITH_RECOVERY',
+      vaultId,
+      saltHex,
+      recoveryWrappedDek,
+      recoveryKeyHex,
+      rows
     });
   }
 
   public async sealRecord(
-    plaintext: string,
-    keyHex: string,
-    ad = 'VAULTFORGE_RECORD_V1'
-  ): Promise<{ payload: EncryptedPayload }> {
-    return this.send<{ payload: EncryptedPayload }>({
+    vaultId: string,
+    saltHex: string,
+    recordId: string,
+    plaintext: string
+  ): Promise<{ payload: EncryptedPayload; digestHex: string }> {
+    return this.send({
       type: 'SEAL_RECORD',
-      plaintext,
-      keyHex,
-      ad
+      vaultId,
+      saltHex,
+      recordId,
+      plaintext
     });
   }
 
   public async openRecord(
+    vaultId: string,
+    saltHex: string,
     payload: EncryptedPayload,
-    keyHex: string,
-    ad = 'VAULTFORGE_RECORD_V1'
+    ad?: string
   ): Promise<{ plaintext: string }> {
-    return this.send<{ plaintext: string }>({
+    return this.send({
       type: 'OPEN_RECORD',
+      vaultId,
+      saltHex,
       payload,
-      keyHex,
       ad
+    });
+  }
+
+  public async rewrapDek(
+    vaultId: string,
+    currentSaltHex: string,
+    currentKdfParams: KdfParams,
+    currentPrimaryWrappedDek: WrappedKey,
+    currentPassword: string,
+    newPassword: string,
+    newKdfParams?: Partial<KdfParams>
+  ): Promise<{
+    newSaltHex: string;
+    newKdfParams: KdfParams;
+    newPrimaryWrappedDek: WrappedKey;
+  }> {
+    return this.send({
+      type: 'REWRAP_DEK',
+      vaultId,
+      currentSaltHex,
+      currentKdfParams,
+      currentPrimaryWrappedDek,
+      currentPassword,
+      newPassword,
+      newKdfParams
+    });
+  }
+
+  public async commitSessionSalt(
+    vaultId: string,
+    expectedSaltHex: string,
+    newSaltHex: string
+  ): Promise<{ ok: boolean }> {
+    return this.send({
+      type: 'COMMIT_SESSION_SALT',
+      vaultId,
+      expectedSaltHex,
+      newSaltHex
+    });
+  }
+
+  public async importBackup(
+    targetVaultId: string,
+    targetSaltHex: string,
+    backupPackage: BackupPackage,
+    options: { password?: string; recoveryKeyHex?: string; existingCategories: VaultCategory[] }
+  ): Promise<ImportBackupWorkerResult> {
+    return this.send({
+      type: 'IMPORT_BACKUP',
+      targetVaultId,
+      targetSaltHex,
+      backupPackage,
+      password: options.password,
+      recoveryKeyHex: options.recoveryKeyHex,
+      existingCategories: options.existingCategories
     });
   }
 
   public async generatePassword(
     length = 20,
-    options = {
+    options: PasswordGenOptions = {
       uppercase: true,
       lowercase: true,
       numbers: true,
@@ -185,45 +242,40 @@ class CryptoBridge {
       excludeAmbiguous: true
     }
   ): Promise<{ password: string }> {
-    return this.send<{ password: string }>({
+    return this.send({
       type: 'GENERATE_PASSWORD',
       length,
       options
     });
   }
 
-  public async generatePin(length = 6): Promise<{ pin: string }> {
-    return this.send<{ pin: string }>({
-      type: 'GENERATE_PIN',
-      length
+  public async generatePassphrase(
+    wordCount = 5,
+    separator = '-',
+    capitalize = true
+  ): Promise<{ passphrase: string }> {
+    return this.send({
+      type: 'GENERATE_PASSPHRASE',
+      wordCount,
+      separator,
+      capitalize
     });
+  }
+
+  public async generatePin(length = 6): Promise<{ pin: string }> {
+    return this.send({ type: 'GENERATE_PIN', length });
   }
 
   public async hashDigest(data: string): Promise<{ hashHex: string }> {
-    return this.send<{ hashHex: string }>({
-      type: 'HASH_DIGEST',
-      data
-    });
+    return this.send({ type: 'HASH_DIGEST', data });
+  }
+
+  public async lockSession(): Promise<{ wipedBuffers: number }> {
+    return this.send({ type: 'LOCK_SESSION' });
   }
 
   public async panicLock(): Promise<{ wipedBuffers: number }> {
-    const res = await this.send<{ wipedBuffers: number }>({
-      type: 'PANIC_LOCK'
-    });
-    return res;
-  }
-
-  public async tamperDemo(
-    payload: EncryptedPayload,
-    target: 'ciphertext' | 'tag' | 'nonce' | 'ad',
-    byteIndex = 0
-  ): Promise<{ tamperedPayload: EncryptedPayload }> {
-    return this.send<{ tamperedPayload: EncryptedPayload }>({
-      type: 'TAMPER_DEMO',
-      payload,
-      target,
-      byteIndex
-    });
+    return this.send({ type: 'PANIC_LOCK' });
   }
 }
 
