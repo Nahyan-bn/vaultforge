@@ -67,6 +67,10 @@ interface ActiveSession {
 }
 
 let activeSession: ActiveSession | null = null;
+const pendingBreachChecks = new Map<
+  string,
+  { vaultId: string; saltHex: string; suffix: string }
+>();
 
 const initPromise = (async () => {
   await sodium.ready;
@@ -74,6 +78,7 @@ const initPromise = (async () => {
 })();
 
 function wipeSession(): number {
+  pendingBreachChecks.clear();
   if (!activeSession) return 0;
   sodium.memzero(activeSession.dek);
   activeSession = null;
@@ -1311,6 +1316,64 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
         const dataBytes = sodium.from_string(req.data);
         const digestBytes = sodium.crypto_generichash(32, dataBytes, null);
         return { id: req.id, success: true, data: { hashHex: sodium.to_hex(digestBytes) } };
+      }
+
+      case 'BREACH_COMPUTE_PREFIX': {
+        requireActiveSession(req.vaultId, req.saltHex);
+        const pwdBytes = new TextEncoder().encode(req.password);
+        let digestBytes: Uint8Array | null = null;
+        try {
+          if (typeof crypto === 'undefined' || !crypto.subtle) {
+            throw new Error('WebCrypto SubtleCrypto SHA-1 is unavailable in this environment.');
+          }
+          const digestBuf = await crypto.subtle.digest('SHA-1', pwdBytes);
+          digestBytes = new Uint8Array(digestBuf);
+          const fullHex = Array.from(digestBytes, (b) => b.toString(16).padStart(2, '0'))
+            .join('')
+            .toUpperCase();
+          const prefix = fullHex.slice(0, 5);
+          const suffix = fullHex.slice(5);
+          const token = sodium.to_hex(sodium.randombytes_buf(16));
+          pendingBreachChecks.set(token, {
+            vaultId: req.vaultId,
+            saltHex: req.saltHex,
+            suffix
+          });
+          return { id: req.id, success: true, data: { token, prefix } };
+        } finally {
+          pwdBytes.fill(0);
+          if (digestBytes) digestBytes.fill(0);
+        }
+      }
+
+      case 'BREACH_MATCH_RANGE': {
+        requireActiveSession(req.vaultId, req.saltHex);
+        const entry = pendingBreachChecks.get(req.token);
+        if (!entry || entry.vaultId !== req.vaultId || entry.saltHex !== req.saltHex) {
+          throw new Error('BREACH_CHECK_EXPIRED: Pending breach check token is missing or stale.');
+        }
+        pendingBreachChecks.delete(req.token);
+
+        const lines = req.rangeText.split(/\r?\n/);
+        for (const line of lines) {
+          if (!line) continue;
+          const sepIdx = line.indexOf(':');
+          if (sepIdx <= 0) continue;
+          const lineSuffix = line.slice(0, sepIdx).trim().toUpperCase();
+          const count = Number.parseInt(line.slice(sepIdx + 1).trim(), 10);
+          // Ignore Add-Padding lines (count === 0); only count > 0 indicates a real breach
+          if (lineSuffix === entry.suffix && Number.isFinite(count) && count > 0) {
+            return { id: req.id, success: true, data: { breached: true, count } };
+          }
+        }
+        return { id: req.id, success: true, data: { breached: false, count: 0 } };
+      }
+
+      case 'BREACH_DISCARD_TOKENS': {
+        for (const tok of req.tokens) {
+          pendingBreachChecks.delete(tok);
+        }
+        return { id: req.id, success: true, data: { ok: true } };
       }
 
       case 'LOCK_SESSION':

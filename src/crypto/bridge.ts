@@ -398,6 +398,39 @@ class CryptoBridge {
     return this.send({ type: 'HASH_DIGEST', data });
   }
 
+  public async computeBreachPrefix(
+    vaultId: string,
+    saltHex: string,
+    password: string
+  ): Promise<{ token: string; prefix: string }> {
+    return this.send({
+      type: 'BREACH_COMPUTE_PREFIX',
+      vaultId,
+      saltHex,
+      password
+    });
+  }
+
+  public async matchBreachRange(
+    vaultId: string,
+    saltHex: string,
+    token: string,
+    rangeText: string
+  ): Promise<{ breached: boolean; count: number }> {
+    return this.send({
+      type: 'BREACH_MATCH_RANGE',
+      vaultId,
+      saltHex,
+      token,
+      rangeText
+    });
+  }
+
+  public async discardBreachTokens(tokens: string[]): Promise<{ ok: boolean }> {
+    if (tokens.length === 0) return { ok: true };
+    return this.send({ type: 'BREACH_DISCARD_TOKENS', tokens });
+  }
+
   public async lockSession(): Promise<{ wipedBuffers: number }> {
     return this.send({ type: 'LOCK_SESSION' });
   }

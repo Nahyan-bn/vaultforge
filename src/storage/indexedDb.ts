@@ -85,6 +85,7 @@ export interface VaultPreferences {
   lowGraphicsMode: boolean;
   passwordAgeThresholdDays: number;
   accentColor?: string;
+  breachCheckOptIn?: boolean;
   generatorDefaults?: GeneratorDefaults;
 }
 
@@ -136,6 +137,7 @@ export const DEFAULT_PREFERENCES: VaultPreferences = {
   lowGraphicsMode: false,
   passwordAgeThresholdDays: 180,
   accentColor: '#22E3FF',
+  breachCheckOptIn: false,
   generatorDefaults: {
     length: 24,
     uppercase: true,

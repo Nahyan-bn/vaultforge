@@ -35,7 +35,15 @@ import {
   type VaultPreferences,
   type SyncStateRow
 } from '../storage/indexedDb';
-import type { DecryptedRecord, NewRecordInput, VaultAnalytics, VaultCategory } from '../types/vault';
+import {
+  clearBreachPrefixCache,
+  getRecordPasswordVersionTs,
+  runBreachCheckBatch,
+  type BreachStatus,
+  type ItemBreachResult,
+  type RunBreachBatchSummary
+} from '../services/breachCheckService';
+import type { DecryptedRecord, LoginCredential, NewRecordInput, VaultAnalytics, VaultCategory } from '../types/vault';
 import { analyzeVaultHealth } from '../utils/securityAnalysis';
 import { clearClipboardNow } from '../utils/clipboardManager';
 import { broadcastForceLock, subscribeForceLock } from '../utils/crossTabSync';
@@ -58,6 +66,17 @@ function generateCsprngId(prefix: string): string {
 
 const rotatingVaults = new Set<string>();
 let inFlightSync: Promise<void> | null = null;
+let activeBreachController: AbortController | null = null;
+let activeBreachRunId = 0;
+
+function abortAndClearBreachState(): void {
+  activeBreachRunId += 1;
+  if (activeBreachController) {
+    activeBreachController.abort();
+    activeBreachController = null;
+  }
+  clearBreachPrefixCache();
+}
 
 function assertNotRotating(vaultId: string) {
   if (rotatingVaults.has(vaultId) || storageManager.isVaultRotating(vaultId)) {
@@ -234,8 +253,22 @@ interface VaultState {
   wipeLocalAccountData: (vaultId?: string) => Promise<void>;
   uiRequestedTab: string | null;
   uiCloudAuthOpen: boolean;
+  breachResults: Record<string, ItemBreachResult>;
+  isCheckingBreaches: boolean;
+  breachCheckNotice: string | null;
+  breachSummary: RunBreachBatchSummary | null;
   requestUiTab: (tab: string | null) => void;
   requestCloudAuthModal: (open: boolean) => void;
+  setBreachCheckOptIn: (enabled: boolean) => Promise<void>;
+  checkPasswordBreaches: (options?: {
+    maxBatchPrefixes?: number;
+    maxConcurrency?: number;
+    cacheTtlMs?: number;
+    jitterMinMs?: number;
+    jitterMaxMs?: number;
+    backoff429Ms?: number;
+  }) => Promise<RunBreachBatchSummary>;
+  cancelBreachCheck: () => void;
 }
 
 export const useVaultStore = create<VaultState>((set, get) => ({
@@ -270,6 +303,10 @@ export const useVaultStore = create<VaultState>((set, get) => ({
   deviceId: null,
   uiRequestedTab: null,
   uiCloudAuthOpen: false,
+  breachResults: {},
+  isCheckingBreaches: false,
+  breachCheckNotice: null,
+  breachSummary: null,
 
   requestUiTab: (tab) => set({ uiRequestedTab: tab }),
   requestCloudAuthModal: (open) => set({ uiCloudAuthOpen: open }),
@@ -832,6 +869,7 @@ export const useVaultStore = create<VaultState>((set, get) => ({
   },
 
   lockVault: async () => {
+    abortAndClearBreachState();
     const prevVault = get().activeVault;
     await cryptoBridge.lockSession();
     ephemeralPasswordGuard.wipe();
@@ -851,11 +889,16 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       analytics: analyzeVaultHealth([], get().preferences.passwordAgeThresholdDays),
       activeVault: null,
       autoLockRemainingSeconds: 0,
-      syncStatus: nextSyncStatus
+      syncStatus: nextSyncStatus,
+      breachResults: {},
+      isCheckingBreaches: false,
+      breachCheckNotice: null,
+      breachSummary: null
     });
   },
 
   panicLock: async () => {
+    abortAndClearBreachState();
     const prevVault = get().activeVault;
     await cryptoBridge.panicLock();
     ephemeralPasswordGuard.wipe();
@@ -876,7 +919,11 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       analytics: analyzeVaultHealth([], get().preferences.passwordAgeThresholdDays),
       activeVault: null,
       autoLockRemainingSeconds: 0,
-      syncStatus: nextSyncStatus
+      syncStatus: nextSyncStatus,
+      breachResults: {},
+      isCheckingBreaches: false,
+      breachCheckNotice: null,
+      breachSummary: null
     });
   },
 
@@ -1016,9 +1063,20 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     });
 
     const updatedList = records.map((r) => (r.id === modifiedRecord.id ? modifiedRecord : r));
+    const nextBreachResults = { ...get().breachResults };
+    if (
+      modifiedRecord.type === 'login' &&
+      existing &&
+      existing.type === 'login' &&
+      existing.password !== (modifiedRecord as LoginCredential).password
+    ) {
+      delete nextBreachResults[modifiedRecord.id];
+    }
+
     set({
       records: updatedList,
       analytics: analyzeVaultHealth(updatedList, get().preferences.passwordAgeThresholdDays),
+      breachResults: nextBreachResults,
       ...(shouldEnqueue ? { syncStatus: get().aalState.needsAal2 ? 'mfa_required' : 'pending' } : {})
     });
     await get().logAudit('RECORD', 'INFO', `Updated item "${modifiedRecord.title}"`, modifiedRecord.id);
@@ -1043,9 +1101,12 @@ export const useVaultStore = create<VaultState>((set, get) => ({
         ownerUserId: cloudUser?.id || activeVault.ownerUserId
       });
       const filtered = records.filter((r) => r.id !== id);
+      const nextBreachResults = { ...get().breachResults };
+      delete nextBreachResults[id];
       set({
         records: filtered,
         analytics: analyzeVaultHealth(filtered, get().preferences.passwordAgeThresholdDays),
+        breachResults: nextBreachResults,
         ...(shouldEnqueue ? { syncStatus: get().aalState.needsAal2 ? 'mfa_required' : 'pending' } : {})
       });
       await get().logAudit('RECORD', 'WARNING', `Permanently deleted item "${target.title}"`, id);
@@ -1387,6 +1448,7 @@ export const useVaultStore = create<VaultState>((set, get) => ({
         : null;
 
       if (event === 'SIGNED_OUT' || !nextUser) {
+        abortAndClearBreachState();
         await get().lockVault();
         set({
           cloudSession: null,
@@ -1555,6 +1617,7 @@ export const useVaultStore = create<VaultState>((set, get) => ({
   },
 
   signOut: async (options) => {
+    abortAndClearBreachState();
     const supabase = getSupabaseClient();
     syncRetryScheduler.reset();
     await get().lockVault();
@@ -2466,6 +2529,158 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       accountMismatchVaultId: null
     });
     await get().refreshVaults();
+  },
+
+  setBreachCheckOptIn: async (enabled) => {
+    await get().updatePreferences({ breachCheckOptIn: enabled });
+    if (!enabled) {
+      abortAndClearBreachState();
+      set({
+        breachResults: {},
+        isCheckingBreaches: false,
+        breachCheckNotice: null,
+        breachSummary: null
+      });
+    }
+  },
+
+  cancelBreachCheck: () => {
+    activeBreachRunId += 1;
+    if (activeBreachController) {
+      activeBreachController.abort();
+      activeBreachController = null;
+    }
+    set({ isCheckingBreaches: false });
+  },
+
+  checkPasswordBreaches: async (options) => {
+    const { isUnlocked, activeVault, preferences, records } = get();
+    if (!isUnlocked || !activeVault) {
+      set({ isCheckingBreaches: false, breachCheckNotice: 'Vault is locked.' });
+      return {
+        skippedOffline: false,
+        aborted: true,
+        checkedCount: 0,
+        breachedCount: 0,
+        unavailableCount: 0,
+        cappedCount: 0,
+        uniquePrefixesQueried: 0
+      };
+    }
+
+    if (!preferences.breachCheckOptIn) {
+      set({
+        isCheckingBreaches: false,
+        breachCheckNotice: 'Enable the opt-in breach check toggle before running a check.'
+      });
+      return {
+        skippedOffline: false,
+        aborted: true,
+        checkedCount: 0,
+        breachedCount: 0,
+        unavailableCount: 0,
+        cappedCount: 0,
+        uniquePrefixesQueried: 0
+      };
+    }
+
+    if (activeBreachController) {
+      activeBreachController.abort();
+    }
+    const controller = new AbortController();
+    activeBreachController = controller;
+    const myRunId = ++activeBreachRunId;
+    const sessionVaultId = activeVault.id;
+    const sessionSaltHex = activeVault.saltHex;
+
+    const logins = records.filter(
+      (r): r is LoginCredential => r.type === 'login' && !r.isDeleted && Boolean(r.password)
+    );
+
+    set({ isCheckingBreaches: true, breachCheckNotice: null });
+
+    try {
+      const summary = await runBreachCheckBatch({
+        vaultId: sessionVaultId,
+        saltHex: sessionSaltHex,
+        logins,
+        signal: controller.signal,
+        ...options,
+        onStatusUpdate: (updates) => {
+          const st = get();
+          if (
+            controller.signal.aborted ||
+            activeBreachRunId !== myRunId ||
+            !st.isUnlocked ||
+            st.activeVault?.id !== sessionVaultId ||
+            st.activeVault?.saltHex !== sessionSaltHex
+          ) {
+            return;
+          }
+
+          const nextMap = { ...st.breachResults };
+          for (const u of updates) {
+            const currentRec = st.records.find(
+              (r): r is LoginCredential => r.id === u.recordId && r.type === 'login' && !r.isDeleted
+            );
+            // Discard stale updates if item was deleted or password changed in-flight
+            if (!currentRec || getRecordPasswordVersionTs(currentRec) !== u.passwordVersionTs) {
+              continue;
+            }
+            nextMap[u.recordId] = u;
+          }
+          set({ breachResults: nextMap });
+        }
+      });
+
+      const finalState = get();
+      if (
+        controller.signal.aborted ||
+        activeBreachRunId !== myRunId ||
+        !finalState.isUnlocked ||
+        finalState.activeVault?.id !== sessionVaultId ||
+        finalState.activeVault?.saltHex !== sessionSaltHex
+      ) {
+        return {
+          ...summary,
+          aborted: true
+        };
+      }
+
+      let notice: string | null = null;
+      if (summary.skippedOffline) {
+        notice = 'Offline: breach check skipped (no network connection).';
+      } else if (summary.cappedCount > 0) {
+        notice = `Checked up to ${options?.maxBatchPrefixes ?? 25} unique hash prefixes; ${summary.cappedCount} additional item(s) remain Not Checked.`;
+      }
+
+      set({
+        isCheckingBreaches: false,
+        breachSummary: summary,
+        breachCheckNotice: notice
+      });
+      return summary;
+    } catch {
+      if (activeBreachRunId === myRunId && get().isUnlocked) {
+        set({
+          isCheckingBreaches: false,
+          breachCheckNotice: 'Breach check could not complete; unchecked/failed items remain unknown.'
+        });
+      }
+      return {
+        skippedOffline: false,
+        aborted: controller.signal.aborted,
+        checkedCount: 0,
+        breachedCount: 0,
+        unavailableCount: 0,
+        cappedCount: 0,
+        uniquePrefixesQueried: 0
+      };
+    } finally {
+      if (activeBreachController === controller) {
+        activeBreachController = null;
+      }
+    }
   }
 }));
 

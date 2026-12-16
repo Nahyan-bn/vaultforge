@@ -248,6 +248,26 @@ export type WorkerRequest =
     }
   | { id: string; type: 'GENERATE_PIN'; length: number }
   | { id: string; type: 'HASH_DIGEST'; data: string }
+  | {
+      id: string;
+      type: 'BREACH_COMPUTE_PREFIX';
+      vaultId: string;
+      saltHex: string;
+      password: string;
+    }
+  | {
+      id: string;
+      type: 'BREACH_MATCH_RANGE';
+      vaultId: string;
+      saltHex: string;
+      token: string;
+      rangeText: string;
+    }
+  | {
+      id: string;
+      type: 'BREACH_DISCARD_TOKENS';
+      tokens: string[];
+    }
   | { id: string; type: 'LOCK_SESSION' }
   | { id: string; type: 'PANIC_LOCK' };
 

@@ -3,11 +3,22 @@ import { useVaultStore } from '../store/vaultStore';
 import { HealthRadarVisual } from '../components/visuals/HealthRadarVisual';
 import { SecurityScoreOrb } from '../components/visuals/SecurityScoreOrb';
 import {
+  BREACH_DISCLOSURE_TEXT,
+  getRecordPasswordVersionTs,
+  type BreachStatus
+} from '../services/breachCheckService';
+import type { LoginCredential } from '../types/vault';
+import {
   Radio,
   CheckCircle2,
   ShieldAlert,
   ArrowRight,
-  Info
+  Info,
+  Globe,
+  RefreshCw,
+  AlertTriangle,
+  HelpCircle,
+  XCircle
 } from 'lucide-react';
 
 interface PasswordHealthProps {
@@ -15,7 +26,42 @@ interface PasswordHealthProps {
 }
 
 export const PasswordHealth: React.FC<PasswordHealthProps> = ({ onNavigate }) => {
-  const { analytics } = useVaultStore();
+  const {
+    analytics,
+    records,
+    preferences,
+    breachResults,
+    isCheckingBreaches,
+    breachCheckNotice,
+    breachSummary,
+    setBreachCheckOptIn,
+    checkPasswordBreaches,
+    cancelBreachCheck
+  } = useVaultStore();
+
+  const activeLogins = records.filter(
+    (r): r is LoginCredential => r.type === 'login' && !r.isDeleted && Boolean(r.password)
+  );
+  const optIn = Boolean(preferences.breachCheckOptIn);
+
+  const resolveLoginBreachState = (
+    login: LoginCredential
+  ): { status: BreachStatus; breachCount?: number } => {
+    const entry = breachResults[login.id];
+    if (!entry) return { status: 'not_checked' };
+    if (entry.passwordVersionTs !== getRecordPasswordVersionTs(login)) {
+      return { status: 'not_checked' };
+    }
+    return { status: entry.status, breachCount: entry.breachCount };
+  };
+
+  let breachedLoginsCount = 0;
+  let unavailableLoginsCount = 0;
+  for (const login of activeLogins) {
+    const st = resolveLoginBreachState(login).status;
+    if (st === 'breached') breachedLoginsCount += 1;
+    else if (st === 'unavailable') unavailableLoginsCount += 1;
+  }
 
   return (
     <div className="space-y-8 font-mono">
@@ -25,7 +71,7 @@ export const PasswordHealth: React.FC<PasswordHealthProps> = ({ onNavigate }) =>
           <span>Password Health</span>
         </h1>
         <p className="text-xs text-cyber-muted mt-0.5">
-          Local offline audit detecting weak, reused, and 180+ day unchanged passwords
+          Local offline audit detecting weak, reused, and 180+ day unchanged passwords, plus optional manual k-anonymity breach checks
         </p>
       </div>
 
@@ -65,8 +111,14 @@ export const PasswordHealth: React.FC<PasswordHealthProps> = ({ onNavigate }) =>
               <span className="text-white font-bold">{analytics.loginCount}</span>
             </div>
             <div className="flex justify-between">
-              <span>External Network Calls:</span>
-              <span className="text-cyber-success font-bold">ZERO (100% Offline)</span>
+              <span>Local Health Audit:</span>
+              <span className="text-cyber-success font-bold">100% Offline</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Breach Check Opt-In:</span>
+              <span className={optIn ? 'text-cyber-cyan font-bold' : 'text-cyber-muted'}>
+                {optIn ? 'Manual Opt-In Enabled' : 'Disabled (Default)'}
+              </span>
             </div>
           </div>
         </div>
@@ -75,7 +127,7 @@ export const PasswordHealth: React.FC<PasswordHealthProps> = ({ onNavigate }) =>
           <div className="flex items-center justify-between border-b border-cyber-border pb-3">
             <h2 className="text-sm font-display font-bold text-white flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-cyber-cyan" />
-              <span>Findings ({analytics.issues.length})</span>
+              <span>Local Findings ({analytics.issues.length})</span>
             </h2>
             <span className="text-xs text-cyber-muted">
               {analytics.weakPasswords} Weak • {analytics.reusedPasswords} Reused • {analytics.oldPasswords} Old
@@ -144,6 +196,141 @@ export const PasswordHealth: React.FC<PasswordHealthProps> = ({ onNavigate }) =>
             </div>
           )}
         </div>
+      </div>
+
+      {/* Opt-In Privacy-Preserving Breach Check (HIBP k-Anonymity) */}
+      <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-border space-y-4 text-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-cyber-border pb-4">
+          <div className="space-y-1">
+            <h2 className="text-sm font-display font-bold text-white flex items-center gap-2">
+              <Globe className="w-4 h-4 text-cyber-cyan" />
+              <span>Opt-In Password Breach Check (k-Anonymity)</span>
+            </h2>
+            <p className="text-[11px] text-cyber-warning font-sans">
+              {BREACH_DISCLOSURE_TEXT}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <label className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-cyber-bg border border-cyber-border cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={optIn}
+                onChange={(e) => void setBreachCheckOptIn(e.target.checked)}
+                className="rounded border-cyber-border text-cyber-cyan bg-cyber-card"
+              />
+              <span className="text-white font-bold">Enable breach checks</span>
+            </label>
+
+            {isCheckingBreaches ? (
+              <button
+                type="button"
+                onClick={cancelBreachCheck}
+                className="px-4 py-2 rounded-xl bg-cyber-danger/20 hover:bg-cyber-danger/30 border border-cyber-danger/40 text-cyber-danger font-bold flex items-center gap-1.5"
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                <span>Cancel</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={!optIn || activeLogins.length === 0}
+                onClick={() => void checkPasswordBreaches()}
+                className="px-4 py-2 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover disabled:opacity-40 text-white font-bold flex items-center gap-1.5"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Check now</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {breachCheckNotice && (
+          <div className="p-3 rounded-xl bg-cyber-bg border border-cyber-border text-cyber-cyan">
+            {breachCheckNotice}
+          </div>
+        )}
+
+        {breachSummary && !breachSummary.skippedOffline && !breachSummary.aborted && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="p-3 rounded-xl bg-cyber-bg border border-cyber-border">
+              <span className="text-[10px] text-cyber-muted uppercase block">Checked Items</span>
+              <span className="text-white font-bold text-sm">{breachSummary.checkedCount}</span>
+            </div>
+            <div className="p-3 rounded-xl bg-cyber-bg border border-cyber-border">
+              <span className="text-[10px] text-cyber-muted uppercase block">Breached</span>
+              <span className="text-cyber-danger font-bold text-sm">{breachedLoginsCount}</span>
+            </div>
+            <div className="p-3 rounded-xl bg-cyber-bg border border-cyber-border">
+              <span className="text-[10px] text-cyber-muted uppercase block">Unavailable (Unknown)</span>
+              <span className="text-cyber-warning font-bold text-sm">{unavailableLoginsCount}</span>
+            </div>
+            <div className="p-3 rounded-xl bg-cyber-bg border border-cyber-border">
+              <span className="text-[10px] text-cyber-muted uppercase block">Unique Prefixes</span>
+              <span className="text-cyber-cyan font-bold text-sm">{breachSummary.uniquePrefixesQueried}</span>
+            </div>
+          </div>
+        )}
+
+        {activeLogins.length === 0 ? (
+          <p className="text-cyber-muted font-sans">
+            Add login credentials in your vault to run a manual opt-in breach check.
+          </p>
+        ) : (
+          <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+            {activeLogins.map((login) => {
+              const res = resolveLoginBreachState(login);
+              return (
+                <div
+                  key={login.id}
+                  className="p-3 rounded-xl bg-cyber-bg border border-cyber-border flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-white font-bold truncate">{login.title}</p>
+                    <p className="text-[10px] text-cyber-muted truncate">
+                      {login.username || 'No username'}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {res.status === 'not_checked' && (
+                      <span className="px-2.5 py-1 rounded-lg bg-cyber-card border border-cyber-border text-cyber-muted">
+                        Not Checked
+                      </span>
+                    )}
+                    {res.status === 'checking' && (
+                      <span className="px-2.5 py-1 rounded-lg bg-cyber-primary/15 border border-cyber-primary/40 text-cyber-cyan flex items-center gap-1">
+                        <RefreshCw className="w-3 h-3 animate-spin" />
+                        <span>Checking</span>
+                      </span>
+                    )}
+                    {res.status === 'clean' && (
+                      <span className="px-2.5 py-1 rounded-lg bg-cyber-success/15 border border-cyber-success/40 text-cyber-success flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>Clean (0 matches)</span>
+                      </span>
+                    )}
+                    {res.status === 'breached' && (
+                      <span className="px-2.5 py-1 rounded-lg bg-cyber-danger/15 border border-cyber-danger/40 text-cyber-danger font-bold flex items-center gap-1">
+                        <AlertTriangle className="w-3 h-3" />
+                        <span>Breached ({res.breachCount?.toLocaleString()}x)</span>
+                      </span>
+                    )}
+                    {res.status === 'unavailable' && (
+                      <span
+                        className="px-2.5 py-1 rounded-lg bg-cyber-warning/15 border border-cyber-warning/40 text-cyber-warning flex items-center gap-1"
+                        title="Network or rate-limit error prevented checking; status is unknown (not clean)."
+                      >
+                        <HelpCircle className="w-3 h-3" />
+                        <span>Unavailable (Unknown)</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
