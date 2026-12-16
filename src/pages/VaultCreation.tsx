@@ -133,7 +133,13 @@ export const VaultCreation: React.FC<VaultCreationProps> = ({ onNavigate }) => {
         )}
 
         {step === 1 && (
-          <div className="space-y-6">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (vaultName.trim()) setStep(2);
+            }}
+            className="space-y-6"
+          >
             <div>
               <h2 className="text-2xl font-display font-bold text-white">Name Your Vault</h2>
               <p className="text-xs text-cyber-muted mt-1">
@@ -177,20 +183,27 @@ export const VaultCreation: React.FC<VaultCreationProps> = ({ onNavigate }) => {
 
             <div className="pt-4 flex justify-end">
               <button
-                type="button"
-                onClick={() => setStep(2)}
+                type="submit"
                 disabled={!vaultName.trim()}
                 className="px-6 py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover disabled:opacity-50 text-white font-mono text-xs font-bold transition-all flex items-center gap-2"
               >
-                <span>Continue</span>
+                <span>Next: Master Password</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
-          </div>
+          </form>
         )}
 
         {step === 2 && (
-          <div className="space-y-6">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!isCreating && passwordsMatch && masterPassword.length >= 8) {
+                void handleCreateVault();
+              }
+            }}
+            className="space-y-6"
+          >
             <div>
               <h2 className="text-2xl font-display font-bold text-white">Create Master Password</h2>
               <p className="text-xs text-cyber-muted mt-1">
@@ -310,16 +323,16 @@ export const VaultCreation: React.FC<VaultCreationProps> = ({ onNavigate }) => {
                 Back
               </button>
               <button
-                type="button"
-                onClick={handleCreateVault}
+                type="submit"
                 disabled={isCreating || !passwordsMatch || masterPassword.length < 8}
                 className="px-6 py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover disabled:opacity-50 text-white font-mono text-xs font-bold transition-all flex items-center gap-2"
               >
                 <Cpu className="w-4 h-4" />
-                <span>{isCreating ? 'Creating Vault...' : 'Create Vault & Generate Recovery Key'}</span>
+                <span>{isCreating ? 'Creating Vault...' : 'Next: Create Vault & Recovery Key'}</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
             </div>
-          </div>
+          </form>
         )}
 
         {step === 3 && (
@@ -378,7 +391,7 @@ export const VaultCreation: React.FC<VaultCreationProps> = ({ onNavigate }) => {
                 disabled={!recoverySavedConfirmed}
                 className="px-6 py-2.5 rounded-xl bg-cyber-cyan hover:bg-cyber-cyan/90 disabled:opacity-50 text-cyber-bg font-mono text-xs font-bold transition-all flex items-center gap-2 shadow-cyber-glow"
               >
-                <span>Open Vault</span>
+                <span>Next: Open Vault</span>
                 <CheckCircle2 className="w-4 h-4" />
               </button>
             </div>

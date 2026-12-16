@@ -3,6 +3,9 @@ import {
   KeyRound,
   Database,
   Lock,
+  Unlock,
+  Plus,
+  Cloud,
   Download,
   Settings,
   Radio,
@@ -10,11 +13,13 @@ import {
   PanelLeftClose,
   PanelLeftOpen
 } from 'lucide-react';
+import { useVaultStore } from '../../store/vaultStore';
 
 interface SidebarProps {
   currentTab: string;
   onNavigate: (tab: string) => void;
   isUnlocked: boolean;
+  onOpenCloudAuth?: () => void;
   className?: string;
 }
 
@@ -30,8 +35,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   currentTab,
   onNavigate,
   isUnlocked,
+  onOpenCloudAuth,
   className = ''
 }) => {
+  const { cloudUser } = useVaultStore();
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
     return localStorage.getItem('vaultforge_sidebar_collapsed') === 'true';
   });
@@ -111,6 +118,41 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       <div className="flex-1 overflow-y-auto py-3 px-2 space-y-1">
+        {!isUnlocked && (
+          <div className="pb-2 mb-2 border-b border-cyber-border/50 space-y-1">
+            <button
+              type="button"
+              onClick={() => onNavigate('unlock')}
+              className={`w-full flex items-center ${
+                isCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3'
+              } py-2 rounded-lg text-xs font-mono transition-colors ${
+                currentTab === 'unlock'
+                  ? 'bg-cyber-primary/20 text-cyber-cyan font-bold border border-cyber-primary/40'
+                  : 'text-cyber-text hover:bg-cyber-card/70'
+              }`}
+              title="Unlock Encrypted Vault"
+            >
+              <Unlock className="w-4 h-4 shrink-0 text-cyber-cyan" />
+              {!isCollapsed && <span className="truncate">Unlock Vault</span>}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('create')}
+              className={`w-full flex items-center ${
+                isCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3'
+              } py-2 rounded-lg text-xs font-mono transition-colors ${
+                currentTab === 'create'
+                  ? 'bg-cyber-primary/20 text-cyber-cyan font-bold border border-cyber-primary/40'
+                  : 'text-cyber-muted hover:text-cyber-text hover:bg-cyber-card/70'
+              }`}
+              title="Create New Vault"
+            >
+              <Plus className="w-4 h-4 shrink-0 text-cyber-primary" />
+              {!isCollapsed && <span className="truncate">Create Vault</span>}
+            </button>
+          </div>
+        )}
+
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = currentTab === item.id;
@@ -165,6 +207,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           );
         })}
+      </div>
+
+      <div className="p-2 border-t border-cyber-border/60">
+        <button
+          type="button"
+          onClick={() => onOpenCloudAuth?.()}
+          className={`w-full flex items-center ${
+            isCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3'
+          } py-2 rounded-lg text-xs font-mono bg-cyber-card/60 hover:bg-cyber-card border border-cyber-border hover:border-cyber-cyan/40 text-cyber-cyan transition-colors`}
+          title={cloudUser ? `Cloud Sync: ${cloudUser.email || cloudUser.id}` : 'Google / Cloud Account'}
+        >
+          <Cloud className="w-4 h-4 shrink-0" />
+          {!isCollapsed && (
+            <span className="truncate">
+              {cloudUser ? cloudUser.email || 'Cloud Connected' : 'Google / Cloud Sync'}
+            </span>
+          )}
+        </button>
       </div>
 
       <div className="p-3 border-t border-cyber-border bg-cyber-bg/60 text-[10px] font-mono text-cyber-muted space-y-1">

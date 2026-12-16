@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { AppShell } from './components/layout/AppShell';
 import { LandingPage } from './pages/LandingPage';
 import { VaultCreation } from './pages/VaultCreation';
@@ -13,12 +13,37 @@ import { ConflictResolutionModal } from './components/auth/ConflictResolutionMod
 import { useVaultStore } from './store/vaultStore';
 
 export const App: React.FC = () => {
-  const { isUnlocked, initCloudAuth, syncStatus } = useVaultStore();
+  const {
+    isUnlocked,
+    cloudUser,
+    initCloudAuth,
+    syncStatus,
+    uiRequestedTab,
+    uiCloudAuthOpen,
+    requestUiTab,
+    requestCloudAuthModal
+  } = useVaultStore();
+
   const [currentTab, setCurrentTab] = useState<string>('landing');
+  const [intendedTabAfterUnlock, setIntendedTabAfterUnlock] = useState<string>('vault');
   const [cloudAuthOpen, setCloudAuthOpen] = useState(false);
   const [conflictModalOpen, setConflictModalOpen] = useState(false);
+  const hadOAuthRedirectRef = useRef<boolean>(false);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const search = window.location.search || '';
+      const hash = window.location.hash || '';
+      if (
+        search.includes('code=') ||
+        hash.includes('access_token=') ||
+        hash.includes('refresh_token=') ||
+        hash.includes('error_description=')
+      ) {
+        hadOAuthRedirectRef.current = true;
+      }
+    }
+
     let cleanup: (() => void) | undefined;
     void initCloudAuth().then((fn) => {
       cleanup = fn;
@@ -27,6 +52,28 @@ export const App: React.FC = () => {
       cleanup?.();
     };
   }, [initCloudAuth]);
+
+  // If user returned from Google OAuth callback onto '/', route forward out of LandingPage cleanly
+  useEffect(() => {
+    if (cloudUser && currentTab === 'landing' && hadOAuthRedirectRef.current) {
+      hadOAuthRedirectRef.current = false;
+      setCurrentTab(isUnlocked ? intendedTabAfterUnlock : 'unlock');
+    }
+  }, [cloudUser, currentTab, isUnlocked, intendedTabAfterUnlock]);
+
+  useEffect(() => {
+    if (uiRequestedTab) {
+      handleNavigate(uiRequestedTab);
+      requestUiTab(null);
+    }
+  }, [uiRequestedTab, requestUiTab]);
+
+  useEffect(() => {
+    if (uiCloudAuthOpen) {
+      setCloudAuthOpen(true);
+      requestCloudAuthModal(false);
+    }
+  }, [uiCloudAuthOpen, requestCloudAuthModal]);
 
   useEffect(() => {
     if (syncStatus === 'conflict' || syncStatus === 'deleted_remotely') {
@@ -39,8 +86,12 @@ export const App: React.FC = () => {
   const handleNavigate = (tab: string) => {
     const normalized = tab === 'dashboard' || tab === 'favorites' ? 'vault' : tab;
     if ((normalized === 'vault' || normalized === 'health' || normalized === 'backup') && !isUnlocked) {
+      setIntendedTabAfterUnlock(normalized);
       setCurrentTab('unlock');
     } else {
+      if (normalized === 'vault' || normalized === 'health' || normalized === 'backup') {
+        setIntendedTabAfterUnlock(normalized);
+      }
       setCurrentTab(normalized);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -59,6 +110,12 @@ export const App: React.FC = () => {
         <UnlockVault
           onNavigate={handleNavigate}
           onOpenCloudAuth={() => setCloudAuthOpen(true)}
+          onUnlockSuccess={() => {
+            const target = intendedTabAfterUnlock || 'vault';
+            setIntendedTabAfterUnlock('vault');
+            setCurrentTab(target);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
         />
       )}
       {currentTab === 'vault' && <Vault onNavigate={handleNavigate} />}
@@ -76,6 +133,7 @@ export const App: React.FC = () => {
       <CloudAuthModal
         isOpen={cloudAuthOpen}
         onClose={() => setCloudAuthOpen(false)}
+        onProceedToVault={() => handleNavigate(isUnlocked ? intendedTabAfterUnlock : 'unlock')}
       />
       <ConflictResolutionModal
         isOpen={conflictModalOpen}

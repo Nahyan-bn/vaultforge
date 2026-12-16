@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useVaultStore } from '../store/vaultStore';
+import { getMissingSupabaseEnvVars, isSupabaseConfigured } from '../lib/supabase';
 import { storageManager } from '../storage/indexedDb';
 import { ephemeralPasswordGuard } from '../utils/passwordSeparation';
 import {
@@ -14,7 +15,10 @@ import {
   QrCode,
   RefreshCw,
   Plus,
-  CheckCircle2
+  CheckCircle2,
+  KeyRound,
+  Activity,
+  ArrowRight
 } from 'lucide-react';
 
 interface SettingsProps {
@@ -50,8 +54,13 @@ export const Settings: React.FC<SettingsProps> = ({
     verifyMfaChallenge,
     unenrollTotp,
     deleteCloudVaultData,
-    wipeLocalAccountData
+    wipeLocalAccountData,
+    signInWithGoogle,
+    auditEvents
   } = useVaultStore();
+
+  const supabaseConfigured = isSupabaseConfigured();
+  const missingEnvVars = getMissingSupabaseEnvVars();
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -328,9 +337,41 @@ export const Settings: React.FC<SettingsProps> = ({
             </div>
           </div>
         ) : (
-          <p className="text-cyber-muted font-sans text-xs">
-            Vaults operate locally by default. Sign in with Email/Password or Google OAuth to sync end-to-end encrypted vault snapshots across devices.
-          </p>
+          <div className="space-y-3">
+            <p className="text-cyber-muted font-sans text-xs">
+              Vaults operate locally by default. Sign in with Google OAuth or Email/Password to sync end-to-end encrypted vault snapshots across devices.
+            </p>
+            {!supabaseConfigured && (
+              <div className="p-3 rounded-xl bg-cyber-warning/10 border border-cyber-warning/30 text-cyber-warning text-[11px]">
+                <strong>Preview Env Notice:</strong> Missing <code className="text-white">{missingEnvVars.join(', ')}</code> in this build. Set them in Vercel Project Settings (Preview &amp; Production) and redeploy to activate Google Login &amp; Cloud Sync.
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!supabaseConfigured) {
+                    onOpenCloudAuth?.();
+                    return;
+                  }
+                  void signInWithGoogle();
+                }}
+                className="px-4 py-2 rounded-xl bg-cyber-bg hover:bg-cyber-elevated border border-cyber-cyan/40 text-white font-bold flex items-center gap-2"
+              >
+                <KeyRound className="w-3.5 h-3.5 text-cyber-cyan" />
+                <span>Continue with Google</span>
+              </button>
+              {onOpenCloudAuth && (
+                <button
+                  type="button"
+                  onClick={onOpenCloudAuth}
+                  className="px-4 py-2 rounded-xl bg-cyber-primary/20 border border-cyber-primary/40 text-cyber-cyan font-bold"
+                >
+                  Email Sign In / Sign Up
+                </button>
+              )}
+            </div>
+          </div>
         )}
 
         {syncError && (
@@ -341,13 +382,13 @@ export const Settings: React.FC<SettingsProps> = ({
       </div>
 
       {/* 6-Digit TOTP 2FA Management (Strict AAL2) */}
-      {cloudUser && (
-        <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-border space-y-4 text-xs">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-cyber-success" />
-              <span>Two-Factor Authentication (TOTP 2FA)</span>
-            </h2>
+      <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-border space-y-4 text-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-cyber-success" />
+            <span>Two-Factor Authentication (TOTP 2FA)</span>
+          </h2>
+          {cloudUser && (
             <span
               className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
                 aalState.currentLevel === 'aal2'
@@ -357,7 +398,28 @@ export const Settings: React.FC<SettingsProps> = ({
             >
               Assurance: {(aalState.currentLevel || 'aal1').toUpperCase()}
             </span>
+          )}
+        </div>
+
+        {!cloudUser ? (
+          <div className="space-y-3">
+            <p className="text-cyber-muted font-sans text-xs">
+              Sign in to your Cloud Account to enroll Primary &amp; Backup 6-digit TOTP authenticator apps (strict AAL2 protection on cloud sync).
+            </p>
+            {onOpenCloudAuth && (
+              <button
+                type="button"
+                onClick={onOpenCloudAuth}
+                className="px-4 py-2 rounded-xl bg-cyber-bg hover:bg-cyber-elevated border border-cyber-cyan/40 text-cyber-cyan font-bold flex items-center gap-2"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>Sign In to Configure 2FA</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
+        ) : (
+          <>
 
           <div className="p-3 rounded-xl bg-cyber-warning/10 border border-cyber-warning/30 text-cyber-warning flex items-start gap-2.5 text-[11px]">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -515,15 +577,18 @@ export const Settings: React.FC<SettingsProps> = ({
               {mfaStatusMsg}
             </div>
           )}
-        </div>
-      )}
+          </>
+        )}
+      </div>
 
-      {isUnlocked && activeVault && (
-        <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-border space-y-4 text-xs">
-          <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-            <Key className="w-4 h-4 text-cyber-violet" />
-            <span>Change Master Password</span>
-          </h2>
+      {/* Change Master Password */}
+      <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-border space-y-4 text-xs">
+        <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+          <Key className="w-4 h-4 text-cyber-violet" />
+          <span>Change Master Password</span>
+        </h2>
+        {isUnlocked && activeVault ? (
+          <>
           <p className="text-cyber-muted font-sans text-xs leading-relaxed">
             Derives a fresh Key Encryption Key (KEK) and re-wraps your primary Data Encryption Key (DEK) envelope atomically inside the Web Worker. Stored items and your Recovery Key remain intact.
           </p>
@@ -584,8 +649,73 @@ export const Settings: React.FC<SettingsProps> = ({
               {isRotating ? 'Verifying & Rotating Key...' : 'Update Master Password'}
             </button>
           </form>
+          </>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-cyber-muted font-sans text-xs">
+              Unlock an encrypted vault to rotate your Master Password and re-wrap your DEK envelope.
+            </p>
+            <button
+              type="button"
+              onClick={() => onNavigate('unlock')}
+              className="px-4 py-2 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover text-white font-bold flex items-center gap-2"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>Unlock Vault to Rotate Password</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Security Audit Log */}
+      <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-border space-y-4 text-xs">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+            <Activity className="w-4 h-4 text-cyber-cyan" />
+            <span>Security Audit Trail</span>
+          </h2>
+          {isUnlocked && (
+            <span className="text-[10px] text-cyber-muted">{auditEvents.length} event(s)</span>
+          )}
         </div>
-      )}
+        {isUnlocked && activeVault ? (
+          auditEvents.length === 0 ? (
+            <p className="text-cyber-muted font-sans">No audit events recorded in this session yet.</p>
+          ) : (
+            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+              {auditEvents.slice(0, 15).map((ev) => (
+                <div
+                  key={ev.id}
+                  className="p-2.5 rounded-xl bg-cyber-bg border border-cyber-border flex items-start justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <span
+                      className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-bold mr-2 ${
+                        ev.severity === 'CRITICAL'
+                          ? 'bg-cyber-danger/20 text-cyber-danger'
+                          : ev.severity === 'WARNING'
+                          ? 'bg-cyber-warning/20 text-cyber-warning'
+                          : 'bg-cyber-primary/20 text-cyber-cyan'
+                      }`}
+                    >
+                      {ev.category}
+                    </span>
+                    <span className="text-white">{ev.description}</span>
+                  </div>
+                  <span className="text-[10px] text-cyber-muted shrink-0">
+                    {new Date(ev.timestamp).toLocaleTimeString()}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )
+        ) : (
+          <p className="text-cyber-muted font-sans text-xs">
+            Unlock your vault to inspect the local tamper-evident cryptographic audit log.
+          </p>
+        )}
+      </div>
 
       <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-border space-y-4 text-xs">
         <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">

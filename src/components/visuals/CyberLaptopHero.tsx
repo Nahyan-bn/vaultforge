@@ -15,6 +15,7 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import { useVaultStore } from '../../store/vaultStore';
+import { getMissingSupabaseEnvVars, isSupabaseConfigured } from '../../lib/supabase';
 import type { AuthMethodType } from '../../types/auth';
 
 interface CyberLaptopHeroProps {
@@ -34,8 +35,14 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
     availableVaults,
     unlockVault,
     unlockWithRecoveryKey,
-    refreshVaults
+    refreshVaults,
+    requestUiTab,
+    requestCloudAuthModal,
+    signInWithGoogle,
+    cloudUser
   } = useVaultStore();
+  const supabaseConfigured = isSupabaseConfigured();
+  const missingVars = getMissingSupabaseEnvVars();
 
   // Mouse tilt coordinates for 3D parallax
   const [tilt, setTilt] = useState({ rotateX: 12, rotateY: -16 });
@@ -350,11 +357,45 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                 </div>
 
                 {availableVaults.length === 0 ? (
-                  <div className="p-4 rounded-xl bg-cyber-bgSecondary border border-cyber-border text-center space-y-2 text-xs">
-                    <p className="text-white font-bold">No vaults found on this device.</p>
+                  <div className="p-4 rounded-xl bg-cyber-bgSecondary border border-cyber-border text-center space-y-3 text-xs">
+                    <p className="text-white font-bold">No local vaults found on this device.</p>
                     <p className="text-cyber-muted text-[11px]">
-                      Create a new encrypted vault using Get Started to begin.
+                      Create a new encrypted vault or sign in with Google to sync an existing cloud vault.
                     </p>
+                    {!supabaseConfigured && (
+                      <p className="text-[10px] text-cyber-warning">
+                        Preview env missing <code className="text-white">{missingVars.join(', ')}</code> for Cloud Sync.
+                      </p>
+                    )}
+                    <div className="flex flex-col gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          requestUiTab('create');
+                          onCloseLogin();
+                        }}
+                        className="w-full py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primary/85 text-white font-bold flex items-center justify-center gap-2"
+                      >
+                        <span>Next: Create New Encrypted Vault</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!supabaseConfigured || cloudUser) {
+                            requestUiTab('unlock');
+                            requestCloudAuthModal(true);
+                            onCloseLogin();
+                            return;
+                          }
+                          void signInWithGoogle();
+                        }}
+                        className="w-full py-2 rounded-xl bg-cyber-card hover:bg-cyber-elevated border border-cyber-cyan/40 text-cyber-cyan font-bold flex items-center justify-center gap-2"
+                      >
+                        <Key className="w-3.5 h-3.5" />
+                        <span>{cloudUser ? 'Open Cloud Account & Unlock' : 'Continue with Google (Cloud Sync)'}</span>
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <>
@@ -506,6 +547,29 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                     <p className="text-[10px] text-cyber-muted text-center">
                       Zero-knowledge: losing both your Master Password and Recovery Key means your data cannot be recovered.
                     </p>
+                    <div className="flex items-center justify-between gap-2 pt-1 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          requestUiTab('unlock');
+                          requestCloudAuthModal(true);
+                          onCloseLogin();
+                        }}
+                        className="text-cyber-cyan hover:underline"
+                      >
+                        {cloudUser ? `Cloud: ${cloudUser.email || 'Connected'}` : 'Continue with Google / Cloud'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          requestUiTab('create');
+                          onCloseLogin();
+                        }}
+                        className="text-cyber-muted hover:text-white"
+                      >
+                        Create New Vault →
+                      </button>
+                    </div>
                   </>
                 )}
 

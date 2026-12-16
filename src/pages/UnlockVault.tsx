@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useVaultStore } from '../store/vaultStore';
+import { getMissingSupabaseEnvVars, isSupabaseConfigured } from '../lib/supabase';
 import { VaultForgeLogo } from '../components/common/VaultForgeLogo';
 import {
   Unlock,
@@ -14,16 +15,22 @@ import {
   RefreshCw,
   Cloud,
   ShieldCheck,
-  Trash2
+  Trash2,
+  KeyRound
 } from 'lucide-react';
 import type { AuthMethodType } from '../types/auth';
 
 interface UnlockVaultProps {
   onNavigate: (tab: string) => void;
   onOpenCloudAuth?: () => void;
+  onUnlockSuccess?: () => void;
 }
 
-export const UnlockVault: React.FC<UnlockVaultProps> = ({ onNavigate, onOpenCloudAuth }) => {
+export const UnlockVault: React.FC<UnlockVaultProps> = ({
+  onNavigate,
+  onOpenCloudAuth,
+  onUnlockSuccess
+}) => {
   const {
     availableVaults,
     unlockVault,
@@ -31,6 +38,7 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({ onNavigate, onOpenClou
     unlockCloudVaultWithPassword,
     unlockCloudVaultWithRecovery,
     refreshVaults,
+    signInWithGoogle,
     cloudUser,
     aalState,
     pendingCloudEnvelope,
@@ -49,6 +57,8 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({ onNavigate, onOpenClou
   const [recoveryKeyInput, setRecoveryKeyInput] = useState('');
   const [isUnlocking, setIsUnlocking] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const supabaseConfigured = isSupabaseConfigured();
+  const missingEnvVars = getMissingSupabaseEnvVars();
 
   useEffect(() => {
     void refreshVaults();
@@ -87,7 +97,11 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({ onNavigate, onOpenClou
         : await unlockVault(selectedVaultId, password);
       if (success) {
         setPassword('');
-        onNavigate('vault');
+        if (onUnlockSuccess) {
+          onUnlockSuccess();
+        } else {
+          onNavigate('vault');
+        }
       } else {
         const nextAttempts = failedAttempts + 1;
         setFailedAttempts(nextAttempts);
@@ -119,7 +133,11 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({ onNavigate, onOpenClou
         : await unlockWithRecoveryKey(selectedVaultId, cleanRecoveryKey);
       if (success) {
         setRecoveryKeyInput('');
-        onNavigate('vault');
+        if (onUnlockSuccess) {
+          onUnlockSuccess();
+        } else {
+          onNavigate('vault');
+        }
       } else {
         setErrorMsg(
           useVaultStore.getState().errorMessage ||
@@ -145,25 +163,54 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({ onNavigate, onOpenClou
         </p>
       </div>
 
-      {/* Step 1: Cloud Identity / Two-Step Status */}
-      <div className="p-3.5 rounded-xl bg-cyber-card border border-cyber-border flex items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Cloud className={`w-4 h-4 shrink-0 ${cloudUser ? 'text-cyber-cyan' : 'text-cyber-muted'}`} />
-          <div className="min-w-0">
-            <p className="text-[10px] text-cyber-muted uppercase">Step 1 · Cloud Account</p>
-            <p className="text-white font-bold truncate">
-              {cloudUser ? cloudUser.email || cloudUser.id : 'Offline Mode (No Cloud Account)'}
-            </p>
+      {/* Step 1: Cloud Identity / Google OAuth + Two-Step Status */}
+      <div className="p-4 rounded-xl bg-cyber-card border border-cyber-border space-y-3 text-xs">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Cloud className={`w-4 h-4 shrink-0 ${cloudUser ? 'text-cyber-cyan' : 'text-cyber-muted'}`} />
+            <div className="min-w-0">
+              <p className="text-[10px] text-cyber-muted uppercase">Step 1 · Cloud Account (Optional)</p>
+              <p className="text-white font-bold truncate">
+                {cloudUser ? cloudUser.email || cloudUser.id : 'Not signed in (Local-Only Mode)'}
+              </p>
+            </div>
           </div>
+          {onOpenCloudAuth && (
+            <button
+              type="button"
+              onClick={onOpenCloudAuth}
+              className="px-3 py-1.5 rounded-lg bg-cyber-bg hover:bg-cyber-elevated border border-cyber-border text-cyber-cyan text-[11px] font-bold shrink-0"
+            >
+              {cloudUser ? 'Account' : 'Email Sign In'}
+            </button>
+          )}
         </div>
-        {onOpenCloudAuth && (
-          <button
-            type="button"
-            onClick={onOpenCloudAuth}
-            className="px-3 py-1.5 rounded-lg bg-cyber-bg hover:bg-cyber-elevated border border-cyber-border text-cyber-cyan text-[11px] font-bold shrink-0"
-          >
-            {cloudUser ? 'Account' : 'Sign In'}
-          </button>
+
+        {!cloudUser && (
+          <div className="space-y-2 pt-1 border-t border-cyber-border/50">
+            {!supabaseConfigured && (
+              <p className="text-[10px] text-cyber-warning leading-relaxed">
+                Missing <code className="text-white">{missingEnvVars.join(', ')}</code> in this build — add them in Vercel Environment Variables to enable Google OAuth &amp; Cloud Sync.
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (!supabaseConfigured) {
+                  setErrorMsg(
+                    `Google Login unavailable: ${missingEnvVars.join(' and ')} not injected into this build.`
+                  );
+                  onOpenCloudAuth?.();
+                  return;
+                }
+                void signInWithGoogle();
+              }}
+              className="w-full py-2 rounded-lg bg-cyber-bg hover:bg-cyber-elevated border border-cyber-cyan/40 text-white font-bold text-[11px] flex items-center justify-center gap-2 transition-colors"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-cyber-cyan" />
+              <span>Continue with Google</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -217,14 +264,14 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({ onNavigate, onOpenClou
         {availableVaults.length === 0 && !isNewDeviceCloudUnlock ? (
           <div className="text-center space-y-4 py-4">
             <p className="text-xs text-cyber-muted">
-              No vaults exist on this device yet. Create a new vault to get started.
+              No local vaults exist on this browser yet. Sign in with Google to pull an existing cloud vault, or create a new vault to get started.
             </p>
             <button
               type="button"
               onClick={() => onNavigate('create')}
               className="w-full h-11 bg-cyber-primary hover:bg-cyber-primaryHover text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2"
             >
-              <span>Create New Vault</span>
+              <span>Next: Create New Vault</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>

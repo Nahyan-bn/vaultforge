@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useVaultStore } from '../../store/vaultStore';
-import { isSupabaseConfigured } from '../../lib/supabase';
+import { getMissingSupabaseEnvVars, isSupabaseConfigured } from '../../lib/supabase';
 import {
   Cloud,
   Mail,
@@ -12,17 +12,24 @@ import {
   Trash2,
   X,
   CheckCircle2,
-  KeyRound
+  KeyRound,
+  ArrowRight
 } from 'lucide-react';
 
 interface CloudAuthModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onProceedToVault?: () => void;
 }
 
-export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({ isOpen, onClose }) => {
+export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
+  isOpen,
+  onClose,
+  onProceedToVault
+}) => {
   const {
     cloudUser,
+    isUnlocked,
     authPendingEmailConfirmation,
     authLoading,
     authError,
@@ -57,11 +64,41 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({ isOpen, onClose 
   if (!isOpen) return null;
 
   const configured = isSupabaseConfigured();
+  const missingVars = getMissingSupabaseEnvVars();
+
+  const advanceForward = () => {
+    onClose();
+    onProceedToVault?.();
+  };
+
+  const handleGoogleLogin = async () => {
+    setLocalError(null);
+    if (!configured) {
+      setLocalError(
+        `Google OAuth cannot start because ${missingVars.join(' and ')} ${
+          missingVars.length === 1 ? 'is' : 'are'
+        } not set in this build. Configure ${missingVars.join(' / ')} in Vercel Project Environment Variables (Preview & Production) and redeploy.`
+      );
+      return;
+    }
+    try {
+      await signInWithGoogle();
+    } catch (err: any) {
+      setLocalError(err?.message || 'Google sign-in failed.');
+    }
+  };
 
   const handleSubmitAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setLocalError(null);
     setResendSuccess(false);
+
+    if (!configured) {
+      setLocalError(
+        `Cloud auth requires ${missingVars.join(' and ')} in Vercel Environment Variables (Preview & Production).`
+      );
+      return;
+    }
 
     if (mode === 'signup') {
       if (password.length < 8) {
@@ -77,7 +114,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({ isOpen, onClose 
         if (!res.needsEmailConfirmation) {
           setPassword('');
           setConfirmPassword('');
-          onClose();
+          advanceForward();
         }
       } catch (err: any) {
         setLocalError(err?.message || 'Sign up failed.');
@@ -88,7 +125,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({ isOpen, onClose 
         setPassword('');
         const state = useVaultStore.getState();
         if (!state.aalState.needsAal2) {
-          onClose();
+          advanceForward();
         }
       } catch (err: any) {
         setLocalError(err?.message || 'Sign in failed.');
@@ -119,7 +156,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({ isOpen, onClose 
     try {
       await verifyMfaChallenge(factorId, totpCode);
       setTotpCode('');
-      onClose();
+      advanceForward();
     } catch (err: any) {
       setLocalError(err?.message || 'Invalid 6-digit code.');
     }
@@ -129,7 +166,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({ isOpen, onClose 
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-mono">
       <div className="fixed inset-0 bg-black/75 backdrop-blur-md" onClick={onClose} />
 
-      <div className="relative z-50 w-full max-w-md rounded-2xl bg-cyber-bgSecondary border border-cyber-border shadow-2xl p-6 space-y-5">
+      <div className="relative z-50 w-full max-w-md rounded-2xl bg-cyber-bgSecondary border border-cyber-border shadow-2xl p-6 space-y-5 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-white font-display font-bold text-lg">
             <Cloud className="w-5 h-5 text-cyber-cyan" />
@@ -145,14 +182,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({ isOpen, onClose 
           </button>
         </div>
 
-        {!configured ? (
-          <div className="p-4 rounded-xl bg-cyber-card border border-cyber-border text-xs text-cyber-muted space-y-2">
-            <p className="text-white font-bold">Offline-Only Mode</p>
-            <p>
-              Cloud sync is not configured in this environment (`VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` unset). Local encrypted vaults continue working 100% offline.
-            </p>
-          </div>
-        ) : authPendingEmailConfirmation ? (
+        {authPendingEmailConfirmation ? (
           <div className="space-y-4 text-xs">
             <div className="p-4 rounded-xl bg-cyber-primary/10 border border-cyber-primary/40 space-y-2">
               <div className="flex items-center gap-2 text-cyber-cyan font-bold">
@@ -177,26 +207,36 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({ isOpen, onClose 
               </div>
             )}
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-2">
               <button
                 type="button"
                 onClick={handleResend}
                 disabled={authLoading}
-                className="flex-1 py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2"
+                className="w-full py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${authLoading ? 'animate-spin' : ''}`} />
                 <span>Resend confirmation email</span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  clearPendingConfirmation();
-                  setMode('signin');
-                }}
-                className="px-4 py-2.5 rounded-xl bg-cyber-card border border-cyber-border text-cyber-muted hover:text-white"
-              >
-                Back to Sign In
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearPendingConfirmation();
+                    setMode('signin');
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-cyber-card border border-cyber-border text-cyber-muted hover:text-white"
+                >
+                  Back to Sign In
+                </button>
+                <button
+                  type="button"
+                  onClick={advanceForward}
+                  className="flex-1 py-2.5 rounded-xl bg-cyber-card border border-cyber-cyan/40 text-cyber-cyan font-bold flex items-center justify-center gap-1.5"
+                >
+                  <span>Continue Offline to Vault</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
         ) : cloudUser && aalState.needsAal2 ? (
@@ -253,9 +293,10 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({ isOpen, onClose 
               <button
                 type="submit"
                 disabled={authLoading || totpCode.length !== 6}
-                className="flex-1 py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover disabled:opacity-50 text-white font-bold"
+                className="flex-1 py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover disabled:opacity-50 text-white font-bold flex items-center justify-center gap-1.5"
               >
-                {authLoading ? 'Verifying...' : 'Verify & Unlock Sync'}
+                <span>{authLoading ? 'Verifying...' : 'Verify & Continue'}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
@@ -284,6 +325,14 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({ isOpen, onClose 
             <div className="flex flex-col gap-2">
               <button
                 type="button"
+                onClick={advanceForward}
+                className="w-full py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover text-white font-bold flex items-center justify-center gap-2"
+              >
+                <span>{isUnlocked ? 'Continue to Vault' : 'Next: Unlock Local Vault'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
                 onClick={async () => {
                   await signOut();
                   onClose();
@@ -299,7 +348,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({ isOpen, onClose 
                   await signOut({ wipeLocal: true });
                   onClose();
                 }}
-                className="w-full py-2 rounded-xl bg-cyber-danger/10 hover:bg-cyber-danger/20 border border-cyber-danger/30 text-cyber-danger font-bold flex items-center justify-center gap-2 text-[11px]"
+                className="w-full py-2.5 rounded-xl bg-cyber-danger/10 hover:bg-cyber-danger/20 border border-cyber-danger/30 text-cyber-danger font-bold flex items-center justify-center gap-2 text-[11px]"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Sign Out & Wipe Local Encrypted Data (Shared Device)</span>
@@ -308,6 +357,18 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({ isOpen, onClose 
           </div>
         ) : (
           <div className="space-y-4 text-xs">
+            {!configured && (
+              <div className="p-3.5 rounded-xl bg-cyber-warning/10 border border-cyber-warning/40 text-cyber-warning space-y-1 text-[11px]">
+                <p className="font-bold flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>Supabase Env Not Injected in This Build</span>
+                </p>
+                <p className="font-sans leading-relaxed">
+                  Missing <code className="text-white">{missingVars.join(', ')}</code>. Add them to your Vercel Preview/Production environment variables and redeploy to activate Google OAuth &amp; Cloud Sync. Local encrypted vaults still work offline below.
+                </p>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-cyber-bg border border-cyber-border">
               <button
                 type="button"
@@ -341,9 +402,9 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({ isOpen, onClose 
 
             <button
               type="button"
-              onClick={() => void signInWithGoogle()}
+              onClick={() => void handleGoogleLogin()}
               disabled={authLoading}
-              className="w-full py-2.5 rounded-xl bg-cyber-card hover:bg-cyber-elevated border border-cyber-border text-white font-bold flex items-center justify-center gap-2 transition-colors"
+              className="w-full py-2.5 rounded-xl bg-cyber-card hover:bg-cyber-elevated border border-cyber-cyan/40 text-white font-bold flex items-center justify-center gap-2 transition-colors"
             >
               <KeyRound className="w-4 h-4 text-cyber-cyan" />
               <span>Continue with Google</span>
@@ -422,6 +483,17 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({ isOpen, onClose 
                 </span>
               </button>
             </form>
+
+            {onProceedToVault && (
+              <button
+                type="button"
+                onClick={advanceForward}
+                className="w-full py-2 rounded-xl bg-cyber-bg hover:bg-cyber-card border border-cyber-border text-cyber-muted hover:text-cyber-cyan text-[11px] flex items-center justify-center gap-1.5"
+              >
+                <span>Continue Offline to Local Vault</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         )}
       </div>

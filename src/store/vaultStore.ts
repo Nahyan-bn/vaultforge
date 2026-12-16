@@ -232,6 +232,10 @@ interface VaultState {
   resolveRemoteDeletion: (mode: 'reupload_local' | 'wipe_local') => Promise<void>;
   deleteCloudVaultData: (options?: { wipeLocal?: boolean }) => Promise<DeleteCloudVaultResult>;
   wipeLocalAccountData: (vaultId?: string) => Promise<void>;
+  uiRequestedTab: string | null;
+  uiCloudAuthOpen: boolean;
+  requestUiTab: (tab: string | null) => void;
+  requestCloudAuthModal: (open: boolean) => void;
 }
 
 export const useVaultStore = create<VaultState>((set, get) => ({
@@ -264,6 +268,11 @@ export const useVaultStore = create<VaultState>((set, get) => ({
   pendingConflictCloudRow: null,
   accountMismatchVaultId: null,
   deviceId: null,
+  uiRequestedTab: null,
+  uiCloudAuthOpen: false,
+
+  requestUiTab: (tab) => set({ uiRequestedTab: tab }),
+  requestCloudAuthModal: (open) => set({ uiCloudAuthOpen: open }),
 
   refreshVaults: async () => {
     try {

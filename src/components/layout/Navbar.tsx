@@ -207,11 +207,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenCloudAuth?.()}
-                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyber-card hover:bg-cyber-elevated border border-cyber-border text-cyber-muted hover:text-cyber-cyan text-[10px] font-mono transition-colors"
-                title="Sign in for encrypted cloud sync"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyber-card hover:bg-cyber-elevated border border-cyber-cyan/40 text-cyber-cyan text-[10px] font-mono font-bold transition-colors"
+                title="Sign in with Google or Email for encrypted cloud sync"
               >
                 <CloudOff className="w-3 h-3" />
-                <span>Cloud Sync</span>
+                <span>Cloud Sign In</span>
               </button>
             )}
 
@@ -219,7 +219,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenCloudAuth?.()}
-                className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyber-card hover:bg-cyber-elevated border border-cyber-border text-[10px] font-mono text-cyber-cyan max-w-[140px]"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyber-card hover:bg-cyber-elevated border border-cyber-border text-[10px] font-mono text-cyber-cyan max-w-[140px]"
                 title={`Cloud account: ${cloudUser.email || cloudUser.id}`}
               >
                 <Cloud className="w-3 h-3 shrink-0" />
@@ -351,6 +351,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               </>
             ) : (
               <div className="flex items-center gap-2">
+                {currentTab !== 'create' && (
+                  <button
+                    onClick={() => onNavigate('create')}
+                    className="hidden sm:flex px-3 py-1.5 rounded-lg bg-cyber-card hover:bg-cyber-elevated border border-cyber-border text-cyber-text text-xs font-mono font-semibold transition-colors items-center gap-1.5"
+                  >
+                    <span>Create Vault</span>
+                  </button>
+                )}
                 <button
                   onClick={() => onNavigate('unlock')}
                   className="px-3.5 py-1.5 rounded-lg bg-cyber-primary hover:bg-cyber-primaryHover text-white text-xs font-mono font-semibold transition-colors flex items-center gap-1.5 shadow-cyber-sm"

@@ -143,6 +143,10 @@ export const AppShell: React.FC<AppShellProps> = ({
             setMobileMenuOpen(false);
           }}
           isUnlocked={isUnlocked}
+          onOpenCloudAuth={() => {
+            setMobileMenuOpen(false);
+            onOpenCloudAuth?.();
+          }}
           className="hidden lg:flex"
         />
 
@@ -159,6 +163,10 @@ export const AppShell: React.FC<AppShellProps> = ({
                 setMobileMenuOpen(false);
               }}
               isUnlocked={isUnlocked}
+              onOpenCloudAuth={() => {
+                setMobileMenuOpen(false);
+                onOpenCloudAuth?.();
+              }}
               className="relative z-50 w-72"
             />
           </div>
