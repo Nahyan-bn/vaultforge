@@ -24,7 +24,6 @@ import {
   Activity,
   HardDrive,
   ExternalLink,
-  ChevronDown,
   Key
 } from 'lucide-react';
 
@@ -35,7 +34,6 @@ interface LandingPageProps {
 export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
   const [isEnteringLogin, setIsEnteringLogin] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [demoMenuOpen, setDemoMenuOpen] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -116,44 +114,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
 
           {/* Right Action CTAs */}
           <div className="flex items-center gap-3">
-            {/* Demo Sandbox Menu */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setDemoMenuOpen(!demoMenuOpen)}
-                className="px-3 py-1.5 rounded-xl bg-cyber-card hover:bg-cyber-elevated border border-cyber-border hover:border-cyber-cyan/40 text-[11px] font-bold text-cyber-muted hover:text-white transition-all flex items-center gap-1.5"
-              >
-                <span>Demo Profiles</span>
-                <ChevronDown className="w-3.5 h-3.5 text-cyber-cyan" />
-              </button>
-
-              {demoMenuOpen && (
-                <div className="absolute right-0 mt-2 w-56 rounded-xl bg-cyber-bgSecondary border border-cyber-cyan/40 p-2 shadow-cyber-glow text-xs space-y-1 z-50">
-                  <div className="px-2 py-1 text-[10px] text-cyber-muted uppercase font-bold border-b border-cyber-border/60">
-                    Quick Launch
-                  </div>
-                  <button
-                    onClick={() => {
-                      setDemoMenuOpen(false);
-                      onNavigate('create');
-                    }}
-                    className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-cyber-primary/20 text-white font-bold transition-colors"
-                  >
-                    Create Encrypted Vault
-                  </button>
-                  <button
-                    onClick={() => {
-                      setDemoMenuOpen(false);
-                      onNavigate('generator');
-                    }}
-                    className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-cyber-violet/20 text-cyber-violet font-bold transition-colors"
-                  >
-                    Open Crypto Laboratory
-                  </button>
-                </div>
-              )}
-            </div>
-
             {/* SIGN IN BUTTON (Triggers the Cinematic Computer Zoom!) */}
             <button
               type="button"

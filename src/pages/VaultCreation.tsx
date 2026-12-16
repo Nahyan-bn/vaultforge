@@ -24,7 +24,7 @@ export const VaultCreation: React.FC<VaultCreationProps> = ({ onNavigate }) => {
   const { createVault } = useVaultStore();
 
   const [step, setStep] = useState(1);
-  const [vaultName, setVaultName] = useState('Personal Vault');
+  const [vaultName, setVaultName] = useState('');
   const [vaultColor, setVaultColor] = useState('#2F6BFF');
 
   const [masterPassword, setMasterPassword] = useState('');
@@ -60,8 +60,15 @@ export const VaultCreation: React.FC<VaultCreationProps> = ({ onNavigate }) => {
         return;
       }
 
+      if (!vaultName.trim()) {
+        setErrorMessage('Please enter a vault name.');
+        setStep(1);
+        setIsCreating(false);
+        return;
+      }
+
       const { recoveryKeyHex } = await createVault(
-        vaultName.trim() || 'Personal Vault',
+        vaultName.trim(),
         vaultColor,
         masterPassword
       );
