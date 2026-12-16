@@ -140,7 +140,15 @@ class StorageManager {
   private writeMutexQueues = new Map<string, Promise<void>>();
   private rotatingVaultIds = new Set<string>();
 
-  public resetConnectionForTests(): void {
+  public async resetConnectionForTests(): Promise<void> {
+    if (this.dbPromise) {
+      try {
+        const db = await this.dbPromise;
+        db.close();
+      } catch {
+        // Ignore close errors
+      }
+    }
     this.dbPromise = null;
     this.writeMutexQueues.clear();
     this.rotatingVaultIds.clear();
@@ -269,6 +277,7 @@ class StorageManager {
       const store = tx.objectStore('vault_meta');
       const meta = await store.get(vaultId);
       if (!meta || meta.saltHex !== expectedSaltHex) {
+        tx.done.catch(() => {});
         tx.abort();
         throw new Error('STALE_VAULT_SESSION: Vault salt mismatch.');
       }
@@ -295,6 +304,7 @@ class StorageManager {
       const tx = db.transaction(['vault_meta', 'encrypted_records'], 'readwrite');
       const meta = await tx.objectStore('vault_meta').get(vaultId);
       if (!meta || meta.saltHex !== expectedSaltHex) {
+        tx.done.catch(() => {});
         tx.abort();
         throw new Error('STALE_VAULT_SESSION: Vault credentials were rotated in another tab.');
       }
@@ -316,6 +326,7 @@ class StorageManager {
       const tx = db.transaction(['vault_meta', 'encrypted_records'], 'readwrite');
       const meta = await tx.objectStore('vault_meta').get(vaultId);
       if (!meta || meta.saltHex !== expectedSaltHex) {
+        tx.done.catch(() => {});
         tx.abort();
         throw new Error('STALE_VAULT_SESSION: Vault credentials were rotated in another tab.');
       }
@@ -347,6 +358,7 @@ class StorageManager {
         const store = tx.objectStore('vault_meta');
         const current = await store.get(vaultId);
         if (!current || current.saltHex !== expectedOldSaltHex) {
+          tx.done.catch(() => {});
           tx.abort();
           throw new Error('STALE_VAULT_SESSION: Stored vault salt does not match active session.');
         }
