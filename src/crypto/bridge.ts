@@ -13,7 +13,10 @@ import type {
   WorkerEncryptedRow,
   BackupPackage,
   PasswordGenOptions,
+  CloudVaultRow,
+  CloudSealedPayload,
   UnlockWorkerResult,
+  MergeCloudWorkerResult,
   ImportBackupWorkerResult
 } from './types';
 import type { VaultCategory } from '../types/vault';
@@ -69,7 +72,6 @@ class CryptoBridge {
     const fullReq = { ...req, id } as WorkerRequest;
 
     if (!this.worker) {
-      // Node / Vitest fallback where Web Workers are unavailable
       const res = await handleCryptoRequest(fullReq);
       if (res.success) return res.data as T;
       throw new Error(res.error || 'Cryptographic engine error');
@@ -95,17 +97,21 @@ class CryptoBridge {
   public async createVault(
     vaultId: string,
     password: string,
-    customKdfParams?: Partial<KdfParams>
+    customKdfParams?: Partial<KdfParams>,
+    userId?: string
   ): Promise<{
     saltHex: string;
     kdfParams: KdfParams;
     primaryWrappedDek: WrappedKey;
     recoveryWrappedDek: WrappedKey;
     recoveryKeyHex: string;
+    envelopeVersion: number;
+    recoveryVersion: number;
   }> {
     return this.send({
       type: 'CREATE_VAULT',
       vaultId,
+      userId,
       password,
       customKdfParams
     });
@@ -117,16 +123,32 @@ class CryptoBridge {
     kdfParams: KdfParams,
     primaryWrappedDek: WrappedKey,
     password: string,
-    rows: WorkerEncryptedRow[]
+    rows: WorkerEncryptedRow[],
+    options?: {
+      userId?: string;
+      envelopeVersion?: number;
+      isFromServer?: boolean;
+      cloudPayload?: {
+        ciphertext: string;
+        nonce: string;
+        revision: number;
+        envelopeVersion: number;
+        schemaVersion: number;
+      };
+    }
   ): Promise<UnlockWorkerResult> {
     return this.send({
       type: 'UNLOCK_WITH_PASSWORD',
       vaultId,
+      userId: options?.userId,
       saltHex,
       kdfParams,
       primaryWrappedDek,
+      envelopeVersion: options?.envelopeVersion,
       password,
-      rows
+      rows,
+      isFromServer: options?.isFromServer,
+      cloudPayload: options?.cloudPayload
     });
   }
 
@@ -135,15 +157,31 @@ class CryptoBridge {
     saltHex: string,
     recoveryWrappedDek: WrappedKey,
     recoveryKeyHex: string,
-    rows: WorkerEncryptedRow[]
+    rows: WorkerEncryptedRow[],
+    options?: {
+      userId?: string;
+      recoveryVersion?: number;
+      isFromServer?: boolean;
+      cloudPayload?: {
+        ciphertext: string;
+        nonce: string;
+        revision: number;
+        envelopeVersion: number;
+        schemaVersion: number;
+      };
+    }
   ): Promise<UnlockWorkerResult> {
     return this.send({
       type: 'UNLOCK_WITH_RECOVERY',
       vaultId,
+      userId: options?.userId,
       saltHex,
       recoveryWrappedDek,
+      recoveryVersion: options?.recoveryVersion,
       recoveryKeyHex,
-      rows
+      rows,
+      isFromServer: options?.isFromServer,
+      cloudPayload: options?.cloudPayload
     });
   }
 
@@ -184,21 +222,51 @@ class CryptoBridge {
     currentPrimaryWrappedDek: WrappedKey,
     currentPassword: string,
     newPassword: string,
-    newKdfParams?: Partial<KdfParams>
+    newKdfParams?: Partial<KdfParams>,
+    options?: {
+      userId?: string;
+      currentEnvelopeVersion?: number;
+      minEnvelopeVersion?: number;
+    }
   ): Promise<{
     newSaltHex: string;
     newKdfParams: KdfParams;
     newPrimaryWrappedDek: WrappedKey;
+    newEnvelopeVersion: number;
   }> {
     return this.send({
       type: 'REWRAP_DEK',
       vaultId,
+      userId: options?.userId,
       currentSaltHex,
       currentKdfParams,
       currentPrimaryWrappedDek,
+      currentEnvelopeVersion: options?.currentEnvelopeVersion,
+      minEnvelopeVersion: options?.minEnvelopeVersion,
       currentPassword,
       newPassword,
       newKdfParams
+    });
+  }
+
+  public async rotateRecoveryEnvelope(
+    vaultId: string,
+    saltHex: string,
+    userId: string,
+    targetRecoveryVersion: number,
+    customKdfParams?: Partial<KdfParams>
+  ): Promise<{
+    recoveryWrappedDek: WrappedKey;
+    recoveryKeyHex: string;
+    recoveryVersion: number;
+  }> {
+    return this.send({
+      type: 'ROTATE_RECOVERY_ENVELOPE',
+      vaultId,
+      saltHex,
+      userId,
+      targetRecoveryVersion,
+      customKdfParams
     });
   }
 
@@ -212,6 +280,66 @@ class CryptoBridge {
       vaultId,
       expectedSaltHex,
       newSaltHex
+    });
+  }
+
+  public async sealCloudPayload(
+    vaultId: string,
+    saltHex: string,
+    userId: string,
+    targetRevision: number,
+    envelopeVersion: number,
+    schemaVersion: number,
+    plaintext: string
+  ): Promise<CloudSealedPayload> {
+    return this.send({
+      type: 'SEAL_CLOUD_PAYLOAD',
+      vaultId,
+      saltHex,
+      userId,
+      targetRevision,
+      envelopeVersion,
+      schemaVersion,
+      plaintext
+    });
+  }
+
+  public async openCloudPayload(
+    vaultId: string,
+    saltHex: string,
+    userId: string,
+    revision: number,
+    envelopeVersion: number,
+    schemaVersion: number,
+    ciphertext: string,
+    nonce: string
+  ): Promise<{ plaintext: string }> {
+    return this.send({
+      type: 'OPEN_CLOUD_PAYLOAD',
+      vaultId,
+      saltHex,
+      userId,
+      revision,
+      envelopeVersion,
+      schemaVersion,
+      ciphertext,
+      nonce
+    });
+  }
+
+  public async mergeCloudWithLocal(params: {
+    localVaultId: string;
+    localSaltHex: string;
+    userId: string;
+    deviceId: string;
+    localRows: WorkerEncryptedRow[];
+    cloudRow: CloudVaultRow;
+    cloudPassword?: string;
+    cloudRecoveryKeyHex?: string;
+  }): Promise<MergeCloudWorkerResult> {
+    return this.send({
+      type: 'MERGE_CLOUD_WITH_LOCAL',
+      ...params
     });
   }
 

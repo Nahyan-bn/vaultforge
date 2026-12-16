@@ -1,24 +1,51 @@
 /**
- * VAULTFORGE — Master Vault State Management
- * Zero raw DEK/KEK material stored in main-thread state.
- * All encryption, decryption, wrapping, and backup re-sealing run inside the isolated worker.
+ * VAULTFORGE — Master Vault & Zero-Knowledge Cloud Sync Store
+ * Zero raw DEK/KEK material or plaintext account digests are ever stored or persisted.
+ * All encryption, decryption, envelope wrapping, dual-DEK merges, and cloud sealing run inside the Web Worker.
  */
 
 import { create } from 'zustand';
 import { cryptoBridge } from '../crypto/bridge';
-import type { BackupPackage, KdfParams } from '../crypto/types';
+import type { BackupPackage, CloudVaultRow, KdfParams } from '../crypto/types';
+import { getSupabaseClient } from '../lib/supabase';
+import {
+  assertServerRowSafety,
+  checkAal2Satisfied,
+  deleteCloudVaultRow,
+  enrollTotpFactor,
+  fetchCloudVaultRow,
+  getMfaStatus,
+  pushCloudVaultRevision,
+  SCHEMA_VERSION,
+  serializeCloudVaultPlaintext,
+  syncRetryScheduler,
+  unenrollTotpFactor,
+  verifyTotpFactor,
+  type AalState,
+  type DeleteCloudVaultResult,
+  type MfaFactorSummary,
+  type SyncStatus
+} from '../services/cloudSyncService';
 import {
   storageManager,
   DEFAULT_PREFERENCES,
   type VaultMetadata,
   type EncryptedRecordRow,
   type AuditEventRow,
-  type VaultPreferences
+  type VaultPreferences,
+  type SyncStateRow
 } from '../storage/indexedDb';
 import type { DecryptedRecord, NewRecordInput, VaultAnalytics, VaultCategory } from '../types/vault';
 import { analyzeVaultHealth } from '../utils/securityAnalysis';
 import { clearClipboardNow } from '../utils/clipboardManager';
 import { broadcastForceLock, subscribeForceLock } from '../utils/crossTabSync';
+import { ephemeralPasswordGuard } from '../utils/passwordSeparation';
+import { mergeVaultCategories, mergeVaultRecords } from '../utils/syncMerge';
+
+export interface CloudUserSummary {
+  id: string;
+  email?: string | null;
+}
 
 function generateCsprngId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -30,11 +57,81 @@ function generateCsprngId(prefix: string): string {
 }
 
 const rotatingVaults = new Set<string>();
+let inFlightSync: Promise<void> | null = null;
 
 function assertNotRotating(vaultId: string) {
   if (rotatingVaults.has(vaultId) || storageManager.isVaultRotating(vaultId)) {
     throw new Error('ROTATION_IN_PROGRESS: Vault write blocked while master password rotation is in progress.');
   }
+}
+
+function isSecurityOrFatalSyncError(msg: string): boolean {
+  return (
+    msg.includes('ROLLBACK_DETECTED') ||
+    msg.includes('KDF_FLOOR_VIOLATION') ||
+    msg.includes('PAYLOAD_TOO_LARGE') ||
+    msg.includes('AAL2_REQUIRED') ||
+    msg.includes('MFA_REQUIRED') ||
+    msg.includes('unauthorized')
+  );
+}
+
+async function sealAllRecordsForStorage(
+  vaultId: string,
+  saltHex: string,
+  records: DecryptedRecord[],
+  categories: VaultCategory[]
+): Promise<EncryptedRecordRow[]> {
+  const rows: EncryptedRecordRow[] = [];
+  for (const rec of records) {
+    const { payload, digestHex } = await cryptoBridge.sealRecord(
+      vaultId,
+      saltHex,
+      rec.id,
+      JSON.stringify(rec)
+    );
+    rows.push({
+      id: rec.id,
+      vaultId,
+      type: rec.type,
+      encryptedPayload: payload,
+      createdAt: rec.createdAt,
+      updatedAt: rec.updatedAt,
+      isDeleted: Boolean(rec.isDeleted),
+      isFavorite: Boolean(rec.isFavorite ?? rec.favorite),
+      category: rec.category || '',
+      digestHex
+    });
+  }
+
+  if (categories.length > 0) {
+    const catId = `vf_categories_${vaultId}`;
+    const now = Date.now();
+    const { payload, digestHex } = await cryptoBridge.sealRecord(
+      vaultId,
+      saltHex,
+      catId,
+      JSON.stringify({
+        type: 'vault_categories',
+        categories,
+        updatedAt: now
+      })
+    );
+    rows.push({
+      id: catId,
+      vaultId,
+      type: 'vault_categories',
+      encryptedPayload: payload,
+      createdAt: now,
+      updatedAt: now,
+      isDeleted: false,
+      isFavorite: false,
+      category: '',
+      digestHex
+    });
+  }
+
+  return rows;
 }
 
 interface VaultState {
@@ -52,6 +149,23 @@ interface VaultState {
   isRotatingPassword: boolean;
   errorMessage: string | null;
 
+  // Phase 3: Cloud Auth, AAL2 MFA & Zero-Knowledge Sync State
+  cloudUser: CloudUserSummary | null;
+  cloudSession: any | null;
+  authPendingEmailConfirmation: string | null;
+  authLoading: boolean;
+  authError: string | null;
+  mfaFactors: MfaFactorSummary[];
+  aalState: AalState;
+  syncStatus: SyncStatus;
+  syncError: string | null;
+  lastSyncedAt: number | null;
+  lastSyncedRevision: number;
+  pendingCloudEnvelope: CloudVaultRow | null;
+  pendingConflictCloudRow: CloudVaultRow | null;
+  accountMismatchVaultId: string | null;
+  deviceId: string | null;
+
   refreshVaults: () => Promise<void>;
   createVault: (
     name: string,
@@ -61,6 +175,8 @@ interface VaultState {
   ) => Promise<{ recoveryKeyHex: string; vaultId: string }>;
   unlockVault: (vaultId: string, masterPassword: string) => Promise<boolean>;
   unlockWithRecoveryKey: (vaultId: string, recoveryKeyHex: string) => Promise<boolean>;
+  unlockCloudVaultWithPassword: (masterPassword: string) => Promise<boolean>;
+  unlockCloudVaultWithRecovery: (recoveryKeyHex: string) => Promise<boolean>;
   lockVault: () => Promise<void>;
   panicLock: () => Promise<void>;
   updateActivity: () => void;
@@ -88,6 +204,34 @@ interface VaultState {
     sanitizedTargetId?: string
   ) => Promise<void>;
   updatePreferences: (newPrefs: Partial<VaultPreferences>) => Promise<void>;
+
+  // Phase 3 Auth, MFA & Sync Actions
+  initCloudAuth: () => Promise<() => void>;
+  signUpWithEmail: (email: string, password: string) => Promise<{ needsEmailConfirmation: boolean }>;
+  resendSignupConfirmation: (email: string) => Promise<void>;
+  clearPendingConfirmation: () => void;
+  signInWithEmail: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
+  signOut: (options?: { wipeLocal?: boolean }) => Promise<void>;
+  refreshCloudAccountState: () => Promise<void>;
+  refreshMfaState: () => Promise<void>;
+  verifyMfaChallenge: (factorId: string, code: string) => Promise<void>;
+  enrollTotp: (friendlyName: string) => Promise<{ id: string; qrCode: string; secret: string; uri: string }>;
+  verifyTotpEnrollment: (factorId: string, code: string) => Promise<void>;
+  unenrollTotp: (factorId: string) => Promise<void>;
+  syncWithCloud: () => Promise<void>;
+  resolveDualDataConflict: (
+    mode: 'merge' | 'keep_cloud' | 'keep_local',
+    opts?: {
+      cloudPassword?: string;
+      cloudRecoveryKeyHex?: string;
+      localPassword?: string;
+      customKdfParams?: Partial<KdfParams>;
+    }
+  ) => Promise<{ newRecoveryKeyHex?: string; conflictCopyCount?: number }>;
+  resolveRemoteDeletion: (mode: 'reupload_local' | 'wipe_local') => Promise<void>;
+  deleteCloudVaultData: (options?: { wipeLocal?: boolean }) => Promise<DeleteCloudVaultResult>;
+  wipeLocalAccountData: (vaultId?: string) => Promise<void>;
 }
 
 export const useVaultStore = create<VaultState>((set, get) => ({
@@ -105,11 +249,46 @@ export const useVaultStore = create<VaultState>((set, get) => ({
   isRotatingPassword: false,
   errorMessage: null,
 
+  cloudUser: null,
+  cloudSession: null,
+  authPendingEmailConfirmation: null,
+  authLoading: false,
+  authError: null,
+  mfaFactors: [],
+  aalState: { currentLevel: null, nextLevel: null, needsAal2: false },
+  syncStatus: 'offline',
+  syncError: null,
+  lastSyncedAt: null,
+  lastSyncedRevision: 0,
+  pendingCloudEnvelope: null,
+  pendingConflictCloudRow: null,
+  accountMismatchVaultId: null,
+  deviceId: null,
+
   refreshVaults: async () => {
     try {
-      const vaults = await storageManager.getAllVaults();
-      const prefs = await storageManager.getPreferences();
-      set({ availableVaults: vaults, preferences: prefs });
+      const [allVaults, prefs, deviceId] = await Promise.all([
+        storageManager.getAllVaults(),
+        storageManager.getPreferences(),
+        storageManager.getOrCreateDeviceId()
+      ]);
+
+      const { cloudUser } = get();
+      let mismatchId: string | null = null;
+      const filteredVaults = allVaults.filter((v) => {
+        if (cloudUser && v.ownerUserId && v.ownerUserId !== cloudUser.id) {
+          mismatchId = v.id;
+          return false;
+        }
+        return true;
+      });
+
+      set({
+        availableVaults: filteredVaults,
+        preferences: prefs,
+        deviceId,
+        accountMismatchVaultId: mismatchId
+      });
     } catch (e: any) {
       set({ errorMessage: e?.message || 'Failed to list vaults' });
     }
@@ -122,8 +301,15 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       const calibrated = customKdfParams ? customKdfParams : await cryptoBridge.calibrateKdf();
       const now = Date.now();
       const vaultId = generateCsprngId('vf');
+      const { cloudUser } = get();
+      const ownerUserId = cloudUser?.id;
 
-      const created = await cryptoBridge.createVault(vaultId, masterPassword, calibrated);
+      const created = await cryptoBridge.createVault(
+        vaultId,
+        masterPassword,
+        calibrated,
+        ownerUserId
+      );
 
       const newVault: VaultMetadata = {
         id: vaultId,
@@ -133,6 +319,9 @@ export const useVaultStore = create<VaultState>((set, get) => ({
         kdfParams: created.kdfParams,
         primaryWrappedDek: created.primaryWrappedDek,
         recoveryWrappedDek: created.recoveryWrappedDek,
+        ownerUserId,
+        envelopeVersion: created.envelopeVersion,
+        recoveryVersion: created.recoveryVersion,
         preferredAuthMethod: 'password',
         createdAt: now,
         updatedAt: now
@@ -166,11 +355,17 @@ export const useVaultStore = create<VaultState>((set, get) => ({
         analytics: analyzeVaultHealth([], get().preferences.passwordAgeThresholdDays),
         auditEvents: [auditEvent],
         isLoading: false,
+        pendingCloudEnvelope: null,
         lastActivity: Date.now(),
         autoLockRemainingSeconds: get().preferences.autoLockMinutes * 60
       });
 
       await get().refreshVaults();
+      if (cloudUser && !get().aalState.needsAal2) {
+        await get().syncWithCloud();
+      } else if (cloudUser && get().aalState.needsAal2) {
+        set({ syncStatus: 'mfa_required' });
+      }
       return { recoveryKeyHex: created.recoveryKeyHex, vaultId };
     } catch (e: any) {
       set({ isLoading: false, errorMessage: e?.message || 'Failed to create vault' });
@@ -185,6 +380,18 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       const rawVault = await storageManager.getVaultMetadata(vaultId);
       if (!rawVault) throw new Error('Vault not found on this device');
 
+      const { cloudUser } = get();
+      if (cloudUser && rawVault.ownerUserId && rawVault.ownerUserId !== cloudUser.id) {
+        set({
+          isLoading: false,
+          accountMismatchVaultId: vaultId,
+          errorMessage:
+            'ACCOUNT_ISOLATION: This local vault belongs to a different cloud account. Wipe local device cache or switch accounts.'
+        });
+        return false;
+      }
+
+      const targetUserId = rawVault.ownerUserId || cloudUser?.id;
       const encryptedRows = await storageManager.getEncryptedRecords(vaultId);
       let unlockedResult;
       try {
@@ -194,16 +401,42 @@ export const useVaultStore = create<VaultState>((set, get) => ({
           rawVault.kdfParams,
           rawVault.primaryWrappedDek,
           masterPassword,
-          encryptedRows
+          encryptedRows,
+          {
+            userId: targetUserId,
+            envelopeVersion: rawVault.envelopeVersion ?? 1,
+            isFromServer: false
+          }
         );
-      } catch {
-        set({ isLoading: false, errorMessage: 'Invalid master password or corrupted envelope' });
+      } catch (err: any) {
+        set({
+          isLoading: false,
+          errorMessage: err?.message?.startsWith('KDF_FLOOR_VIOLATION')
+            ? err.message
+            : 'Invalid master password or corrupted envelope'
+        });
         return false;
       }
 
-      // Strip any legacy PIN / Iris / Gov-ID / WebAuthn fields after successful Master Password unlock
-      const cleanedVault =
-        (await storageManager.stripLegacyMetadataAtomic(vaultId, rawVault.saltHex)) || rawVault;
+      let updatedVault: VaultMetadata;
+      if (unlockedResult.migratedPrimary) {
+        updatedVault = await storageManager.saveMigratedPrimaryAtomic(
+          vaultId,
+          rawVault.saltHex,
+          {
+            ...unlockedResult.migratedPrimary,
+            ownerUserId: targetUserId
+          }
+        );
+      } else {
+        // Strip any legacy PIN / Iris / Gov-ID / WebAuthn fields after successful Master Password unlock
+        updatedVault =
+          (await storageManager.stripLegacyMetadataAtomic(
+            vaultId,
+            rawVault.saltHex,
+            targetUserId
+          )) || rawVault;
+      }
 
       const auditEvents = await storageManager.getAuditEvents(vaultId);
       const analytics = analyzeVaultHealth(
@@ -212,19 +445,28 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       );
 
       set({
-        activeVault: cleanedVault,
+        activeVault: updatedVault,
         isUnlocked: true,
         records: unlockedResult.records,
         categories: unlockedResult.categories,
         analytics,
         auditEvents,
         isLoading: false,
+        pendingCloudEnvelope: null,
         lastActivity: Date.now(),
         autoLockRemainingSeconds: get().preferences.autoLockMinutes * 60
       });
 
       await get().refreshVaults();
-      await get().logAudit('AUTH', 'INFO', `Vault "${cleanedVault.name}" unlocked`);
+      await get().logAudit('AUTH', 'INFO', `Vault "${updatedVault.name}" unlocked`);
+
+      if (cloudUser) {
+        if (get().aalState.needsAal2) {
+          set({ syncStatus: 'mfa_required' });
+        } else {
+          await get().syncWithCloud();
+        }
+      }
       return true;
     } catch (e: any) {
       set({ isLoading: false, errorMessage: e?.message || 'Authentication error' });
@@ -239,6 +481,18 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       const rawVault = await storageManager.getVaultMetadata(vaultId);
       if (!rawVault) throw new Error('Vault metadata not found');
 
+      const { cloudUser } = get();
+      if (cloudUser && rawVault.ownerUserId && rawVault.ownerUserId !== cloudUser.id) {
+        set({
+          isLoading: false,
+          accountMismatchVaultId: vaultId,
+          errorMessage:
+            'ACCOUNT_ISOLATION: This local vault belongs to a different cloud account.'
+        });
+        return false;
+      }
+
+      const targetUserId = rawVault.ownerUserId || cloudUser?.id;
       const encryptedRows = await storageManager.getEncryptedRecords(vaultId);
       let unlockedResult;
       try {
@@ -247,15 +501,41 @@ export const useVaultStore = create<VaultState>((set, get) => ({
           rawVault.saltHex,
           rawVault.recoveryWrappedDek,
           recoveryKeyHex,
-          encryptedRows
+          encryptedRows,
+          {
+            userId: targetUserId,
+            recoveryVersion: rawVault.recoveryVersion ?? 1,
+            isFromServer: false
+          }
         );
-      } catch {
-        set({ isLoading: false, errorMessage: 'Invalid emergency recovery key' });
+      } catch (err: any) {
+        set({
+          isLoading: false,
+          errorMessage: err?.message?.startsWith('KDF_FLOOR_VIOLATION')
+            ? err.message
+            : 'Invalid emergency recovery key'
+        });
         return false;
       }
 
-      const cleanedVault =
-        (await storageManager.stripLegacyMetadataAtomic(vaultId, rawVault.saltHex)) || rawVault;
+      let updatedVault: VaultMetadata;
+      if (unlockedResult.migratedRecovery) {
+        updatedVault = await storageManager.saveMigratedRecoveryAtomic(
+          vaultId,
+          rawVault.saltHex,
+          {
+            ...unlockedResult.migratedRecovery,
+            ownerUserId: targetUserId
+          }
+        );
+      } else {
+        updatedVault =
+          (await storageManager.stripLegacyMetadataAtomic(
+            vaultId,
+            rawVault.saltHex,
+            targetUserId
+          )) || rawVault;
+      }
 
       const auditEvents = await storageManager.getAuditEvents(vaultId);
       const analytics = analyzeVaultHealth(
@@ -264,18 +544,24 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       );
 
       set({
-        activeVault: cleanedVault,
+        activeVault: updatedVault,
         isUnlocked: true,
         records: unlockedResult.records,
         categories: unlockedResult.categories,
         analytics,
         auditEvents,
         isLoading: false,
+        pendingCloudEnvelope: null,
         lastActivity: Date.now(),
         autoLockRemainingSeconds: get().preferences.autoLockMinutes * 60
       });
 
+      await get().refreshVaults();
       await get().logAudit('AUTH', 'WARNING', 'Vault unlocked via Emergency Recovery Key');
+
+      if (cloudUser && !get().aalState.needsAal2) {
+        await get().syncWithCloud();
+      }
       return true;
     } catch (e: any) {
       set({ isLoading: false, errorMessage: e?.message || 'Invalid recovery key' });
@@ -283,28 +569,305 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     }
   },
 
+  unlockCloudVaultWithPassword: async (masterPassword) => {
+    const { pendingCloudEnvelope, cloudUser } = get();
+    if (!pendingCloudEnvelope || !cloudUser) {
+      throw new Error('No cloud vault pending unlock.');
+    }
+
+    set({ isLoading: true, errorMessage: null });
+    try {
+      await cryptoBridge.init();
+      const existingSync = await storageManager.getSyncState(cloudUser.id);
+      assertServerRowSafety(pendingCloudEnvelope, existingSync);
+
+      const unlockedResult = await cryptoBridge.unlockWithPassword(
+        pendingCloudEnvelope.vault_id,
+        pendingCloudEnvelope.salt_hex,
+        pendingCloudEnvelope.kdf_params,
+        pendingCloudEnvelope.primary_wrapped_dek,
+        masterPassword,
+        [],
+        {
+          userId: cloudUser.id,
+          envelopeVersion: pendingCloudEnvelope.envelope_version,
+          isFromServer: true,
+          cloudPayload: {
+            ciphertext: pendingCloudEnvelope.ciphertext,
+            nonce: pendingCloudEnvelope.nonce,
+            revision: pendingCloudEnvelope.revision,
+            envelopeVersion: pendingCloudEnvelope.envelope_version,
+            schemaVersion: pendingCloudEnvelope.schema_version
+          }
+        }
+      );
+
+      const cloudData = unlockedResult.cloudVaultData || {
+        vaultName: 'Cloud Vault',
+        vaultColor: '#2F6BFF',
+        records: [],
+        categories: []
+      };
+
+      const now = Date.now();
+      const envVer = unlockedResult.migratedPrimary
+        ? unlockedResult.migratedPrimary.envelopeVersion
+        : pendingCloudEnvelope.envelope_version;
+      const saltHex = unlockedResult.migratedPrimary
+        ? unlockedResult.migratedPrimary.saltHex
+        : pendingCloudEnvelope.salt_hex;
+      const kdfParams = unlockedResult.migratedPrimary
+        ? unlockedResult.migratedPrimary.kdfParams
+        : pendingCloudEnvelope.kdf_params;
+      const primaryWrapped = unlockedResult.migratedPrimary
+        ? unlockedResult.migratedPrimary.primaryWrappedDek
+        : pendingCloudEnvelope.primary_wrapped_dek;
+
+      const meta: VaultMetadata = {
+        id: pendingCloudEnvelope.vault_id,
+        name: cloudData.vaultName,
+        color: cloudData.vaultColor,
+        saltHex,
+        kdfParams,
+        primaryWrappedDek: primaryWrapped,
+        recoveryWrappedDek: pendingCloudEnvelope.recovery_wrapped_dek || {
+          nonceHex: '',
+          tagHex: '',
+          cipherDekHex: ''
+        },
+        ownerUserId: cloudUser.id,
+        envelopeVersion: envVer,
+        recoveryVersion: pendingCloudEnvelope.recovery_version,
+        preferredAuthMethod: 'password',
+        createdAt: now,
+        updatedAt: now
+      };
+
+      const sealedRows = await sealAllRecordsForStorage(
+        meta.id,
+        meta.saltHex,
+        cloudData.records,
+        cloudData.categories
+      );
+
+      const deviceId = await storageManager.getOrCreateDeviceId();
+      const syncState: SyncStateRow = {
+        userId: cloudUser.id,
+        vaultId: meta.id,
+        lastSyncedRevision: pendingCloudEnvelope.revision,
+        highestSeenRevision: pendingCloudEnvelope.revision,
+        highestSeenEnvelopeVersion: pendingCloudEnvelope.envelope_version,
+        highestSeenRecoveryVersion: pendingCloudEnvelope.recovery_version,
+        lastSyncedAt: now,
+        deviceId
+      };
+
+      await storageManager.replaceVaultRecordsAtomic(null, meta, sealedRows, syncState);
+
+      set({
+        activeVault: meta,
+        isUnlocked: true,
+        records: cloudData.records,
+        categories: cloudData.categories,
+        analytics: analyzeVaultHealth(
+          cloudData.records,
+          get().preferences.passwordAgeThresholdDays
+        ),
+        auditEvents: [],
+        isLoading: false,
+        pendingCloudEnvelope: null,
+        lastSyncedAt: now,
+        lastSyncedRevision: pendingCloudEnvelope.revision,
+        syncStatus: unlockedResult.migratedPrimary ? 'pending' : 'synced',
+        syncError: null,
+        lastActivity: now,
+        autoLockRemainingSeconds: get().preferences.autoLockMinutes * 60
+      });
+
+      await get().refreshVaults();
+      await get().logAudit('SYNC', 'INFO', `Unlocked & hydrated cloud vault "${meta.name}"`);
+      if (unlockedResult.migratedPrimary) {
+        await get().syncWithCloud();
+      }
+      return true;
+    } catch (e: any) {
+      set({
+        isLoading: false,
+        errorMessage: e?.message || 'Invalid master password or cloud verification failed'
+      });
+      return false;
+    }
+  },
+
+  unlockCloudVaultWithRecovery: async (recoveryKeyHex) => {
+    const { pendingCloudEnvelope, cloudUser } = get();
+    if (!pendingCloudEnvelope || !cloudUser) {
+      throw new Error('No cloud vault pending unlock.');
+    }
+    if (!pendingCloudEnvelope.recovery_wrapped_dek) {
+      set({ errorMessage: 'Cloud vault does not have a recovery envelope.' });
+      return false;
+    }
+
+    set({ isLoading: true, errorMessage: null });
+    try {
+      await cryptoBridge.init();
+      const existingSync = await storageManager.getSyncState(cloudUser.id);
+      assertServerRowSafety(pendingCloudEnvelope, existingSync);
+
+      const unlockedResult = await cryptoBridge.unlockWithRecovery(
+        pendingCloudEnvelope.vault_id,
+        pendingCloudEnvelope.salt_hex,
+        pendingCloudEnvelope.recovery_wrapped_dek,
+        recoveryKeyHex,
+        [],
+        {
+          userId: cloudUser.id,
+          recoveryVersion: pendingCloudEnvelope.recovery_version,
+          isFromServer: true,
+          cloudPayload: {
+            ciphertext: pendingCloudEnvelope.ciphertext,
+            nonce: pendingCloudEnvelope.nonce,
+            revision: pendingCloudEnvelope.revision,
+            envelopeVersion: pendingCloudEnvelope.envelope_version,
+            schemaVersion: pendingCloudEnvelope.schema_version
+          }
+        }
+      );
+
+      const cloudData = unlockedResult.cloudVaultData || {
+        vaultName: 'Cloud Vault',
+        vaultColor: '#2F6BFF',
+        records: [],
+        categories: []
+      };
+
+      const now = Date.now();
+      const recVer = unlockedResult.migratedRecovery
+        ? unlockedResult.migratedRecovery.recoveryVersion
+        : pendingCloudEnvelope.recovery_version;
+      const recWrapped = unlockedResult.migratedRecovery
+        ? unlockedResult.migratedRecovery.recoveryWrappedDek
+        : pendingCloudEnvelope.recovery_wrapped_dek;
+
+      const meta: VaultMetadata = {
+        id: pendingCloudEnvelope.vault_id,
+        name: cloudData.vaultName,
+        color: cloudData.vaultColor,
+        saltHex: pendingCloudEnvelope.salt_hex,
+        kdfParams: pendingCloudEnvelope.kdf_params,
+        primaryWrappedDek: pendingCloudEnvelope.primary_wrapped_dek,
+        recoveryWrappedDek: recWrapped,
+        ownerUserId: cloudUser.id,
+        envelopeVersion: pendingCloudEnvelope.envelope_version,
+        recoveryVersion: recVer,
+        preferredAuthMethod: 'recovery',
+        createdAt: now,
+        updatedAt: now
+      };
+
+      const sealedRows = await sealAllRecordsForStorage(
+        meta.id,
+        meta.saltHex,
+        cloudData.records,
+        cloudData.categories
+      );
+
+      const deviceId = await storageManager.getOrCreateDeviceId();
+      const syncState: SyncStateRow = {
+        userId: cloudUser.id,
+        vaultId: meta.id,
+        lastSyncedRevision: pendingCloudEnvelope.revision,
+        highestSeenRevision: pendingCloudEnvelope.revision,
+        highestSeenEnvelopeVersion: pendingCloudEnvelope.envelope_version,
+        highestSeenRecoveryVersion: pendingCloudEnvelope.recovery_version,
+        lastSyncedAt: now,
+        deviceId
+      };
+
+      await storageManager.replaceVaultRecordsAtomic(null, meta, sealedRows, syncState);
+
+      set({
+        activeVault: meta,
+        isUnlocked: true,
+        records: cloudData.records,
+        categories: cloudData.categories,
+        analytics: analyzeVaultHealth(
+          cloudData.records,
+          get().preferences.passwordAgeThresholdDays
+        ),
+        auditEvents: [],
+        isLoading: false,
+        pendingCloudEnvelope: null,
+        lastSyncedAt: now,
+        lastSyncedRevision: pendingCloudEnvelope.revision,
+        syncStatus: unlockedResult.migratedRecovery ? 'pending' : 'synced',
+        syncError: null,
+        lastActivity: now,
+        autoLockRemainingSeconds: get().preferences.autoLockMinutes * 60
+      });
+
+      await get().refreshVaults();
+      await get().logAudit('SYNC', 'WARNING', `Recovered & hydrated cloud vault "${meta.name}"`);
+      if (unlockedResult.migratedRecovery) {
+        await get().syncWithCloud();
+      }
+      return true;
+    } catch (e: any) {
+      set({
+        isLoading: false,
+        errorMessage: e?.message || 'Invalid emergency recovery key or verification failed'
+      });
+      return false;
+    }
+  },
+
   lockVault: async () => {
+    const prevVault = get().activeVault;
     await cryptoBridge.lockSession();
+    ephemeralPasswordGuard.wipe();
+
+    let nextSyncStatus: SyncStatus = get().syncStatus;
+    if (prevVault && get().cloudUser) {
+      const queue = await storageManager.getPendingQueue(prevVault.id);
+      if (queue.length > 0) {
+        nextSyncStatus = 'pending, unlock to sync';
+      }
+    }
+
     set({
       isUnlocked: false,
       records: [],
       categories: [],
       analytics: analyzeVaultHealth([], get().preferences.passwordAgeThresholdDays),
       activeVault: null,
-      autoLockRemainingSeconds: 0
+      autoLockRemainingSeconds: 0,
+      syncStatus: nextSyncStatus
     });
   },
 
   panicLock: async () => {
+    const prevVault = get().activeVault;
     await cryptoBridge.panicLock();
+    ephemeralPasswordGuard.wipe();
     await clearClipboardNow();
+
+    let nextSyncStatus: SyncStatus = get().syncStatus;
+    if (prevVault && get().cloudUser) {
+      const queue = await storageManager.getPendingQueue(prevVault.id);
+      if (queue.length > 0) {
+        nextSyncStatus = 'pending, unlock to sync';
+      }
+    }
+
     set({
       isUnlocked: false,
       records: [],
       categories: [],
       analytics: analyzeVaultHealth([], get().preferences.passwordAgeThresholdDays),
       activeVault: null,
-      autoLockRemainingSeconds: 0
+      autoLockRemainingSeconds: 0,
+      syncStatus: nextSyncStatus
     });
   },
 
@@ -316,13 +879,14 @@ export const useVaultStore = create<VaultState>((set, get) => ({
   },
 
   addRecord: async (recordData) => {
-    const { activeVault, isUnlocked, records } = get();
+    const { activeVault, isUnlocked, records, cloudUser } = get();
     if (!activeVault || !isUnlocked) throw new Error('Vault is locked');
     assertNotRotating(activeVault.id);
 
     const now = Date.now();
     const id = generateCsprngId('rec');
     const fav = Boolean(recordData.isFavorite ?? recordData.favorite ?? false);
+    const deviceId = get().deviceId || (await storageManager.getOrCreateDeviceId());
 
     const fullRecord: DecryptedRecord = {
       ...recordData,
@@ -330,6 +894,8 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       vaultId: activeVault.id,
       isFavorite: fav,
       favorite: fav,
+      version: 1,
+      deviceId,
       createdAt: now,
       updatedAt: now,
       ...(recordData.type === 'login' ? { passwordUpdatedAt: now } : {})
@@ -355,25 +921,35 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       digestHex
     };
 
+    const shouldEnqueue = Boolean(cloudUser || activeVault.ownerUserId);
     assertNotRotating(activeVault.id);
-    await storageManager.saveRecordsAtomic(activeVault.id, activeVault.saltHex, [row]);
+    await storageManager.saveRecordsAtomic(activeVault.id, activeVault.saltHex, [row], {
+      enqueueForSync: shouldEnqueue,
+      ownerUserId: cloudUser?.id || activeVault.ownerUserId
+    });
 
     const updatedRecords = [...records, fullRecord];
     set({
       records: updatedRecords,
-      analytics: analyzeVaultHealth(updatedRecords, get().preferences.passwordAgeThresholdDays)
+      analytics: analyzeVaultHealth(updatedRecords, get().preferences.passwordAgeThresholdDays),
+      ...(shouldEnqueue ? { syncStatus: get().aalState.needsAal2 ? 'mfa_required' : 'pending' } : {})
     });
     await get().logAudit('RECORD', 'INFO', `Created ${fullRecord.type} item "${fullRecord.title}"`, id);
+
+    if (cloudUser && !get().aalState.needsAal2) {
+      void get().syncWithCloud();
+    }
   },
 
   updateRecord: async (updatedRecord) => {
-    const { activeVault, isUnlocked, records } = get();
+    const { activeVault, isUnlocked, records, cloudUser } = get();
     if (!activeVault || !isUnlocked) throw new Error('Vault is locked');
     assertNotRotating(activeVault.id);
 
     const existing = records.find((r) => r.id === updatedRecord.id);
     const now = Date.now();
     const fav = Boolean(updatedRecord.isFavorite ?? updatedRecord.favorite ?? false);
+    const deviceId = get().deviceId || (await storageManager.getOrCreateDeviceId());
 
     let passwordUpdatedAt = updatedRecord.passwordUpdatedAt;
     if (updatedRecord.type === 'login') {
@@ -386,10 +962,19 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       passwordUpdatedAt = passwordChanged ? now : priorPasswordTs;
     }
 
+    const nextVersion = (existing?.version ?? updatedRecord.version ?? 0) + 1;
+    const isNowDeleted = Boolean(updatedRecord.isDeleted);
+    const deletedAt = isNowDeleted
+      ? updatedRecord.deletedAt ?? now
+      : undefined;
+
     const modifiedRecord: DecryptedRecord = {
       ...updatedRecord,
       isFavorite: fav,
       favorite: fav,
+      version: nextVersion,
+      deviceId,
+      deletedAt,
       updatedAt: now,
       ...(updatedRecord.type === 'login' ? { passwordUpdatedAt } : {})
     } as DecryptedRecord;
@@ -408,25 +993,34 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       encryptedPayload: payload,
       createdAt: modifiedRecord.createdAt,
       updatedAt: now,
-      isDeleted: Boolean(modifiedRecord.isDeleted),
+      isDeleted: isNowDeleted,
       isFavorite: fav,
       category: modifiedRecord.category || '',
       digestHex
     };
 
+    const shouldEnqueue = Boolean(cloudUser || activeVault.ownerUserId);
     assertNotRotating(activeVault.id);
-    await storageManager.saveRecordsAtomic(activeVault.id, activeVault.saltHex, [row]);
+    await storageManager.saveRecordsAtomic(activeVault.id, activeVault.saltHex, [row], {
+      enqueueForSync: shouldEnqueue,
+      ownerUserId: cloudUser?.id || activeVault.ownerUserId
+    });
 
     const updatedList = records.map((r) => (r.id === modifiedRecord.id ? modifiedRecord : r));
     set({
       records: updatedList,
-      analytics: analyzeVaultHealth(updatedList, get().preferences.passwordAgeThresholdDays)
+      analytics: analyzeVaultHealth(updatedList, get().preferences.passwordAgeThresholdDays),
+      ...(shouldEnqueue ? { syncStatus: get().aalState.needsAal2 ? 'mfa_required' : 'pending' } : {})
     });
     await get().logAudit('RECORD', 'INFO', `Updated item "${modifiedRecord.title}"`, modifiedRecord.id);
+
+    if (cloudUser && !get().aalState.needsAal2) {
+      void get().syncWithCloud();
+    }
   },
 
   deleteRecord: async (id, permanent = false) => {
-    const { activeVault, isUnlocked, records } = get();
+    const { activeVault, isUnlocked, records, cloudUser } = get();
     if (!activeVault || !isUnlocked) throw new Error('Vault is locked');
     assertNotRotating(activeVault.id);
 
@@ -434,15 +1028,27 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     if (!target) return;
 
     if (permanent) {
-      await storageManager.deleteEncryptedRecordAtomic(activeVault.id, activeVault.saltHex, id);
+      const shouldEnqueue = Boolean(cloudUser || activeVault.ownerUserId);
+      await storageManager.deleteEncryptedRecordAtomic(activeVault.id, activeVault.saltHex, id, {
+        enqueueForSync: shouldEnqueue,
+        ownerUserId: cloudUser?.id || activeVault.ownerUserId
+      });
       const filtered = records.filter((r) => r.id !== id);
       set({
         records: filtered,
-        analytics: analyzeVaultHealth(filtered, get().preferences.passwordAgeThresholdDays)
+        analytics: analyzeVaultHealth(filtered, get().preferences.passwordAgeThresholdDays),
+        ...(shouldEnqueue ? { syncStatus: get().aalState.needsAal2 ? 'mfa_required' : 'pending' } : {})
       });
       await get().logAudit('RECORD', 'WARNING', `Permanently deleted item "${target.title}"`, id);
+      if (cloudUser && !get().aalState.needsAal2) {
+        void get().syncWithCloud();
+      }
     } else {
-      await get().updateRecord({ ...target, isDeleted: true });
+      await get().updateRecord({
+        ...target,
+        isDeleted: true,
+        deletedAt: Date.now()
+      });
     }
   },
 
@@ -450,11 +1056,11 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     const { records } = get();
     const target = records.find((r) => r.id === id);
     if (!target) return;
-    await get().updateRecord({ ...target, isDeleted: false });
+    await get().updateRecord({ ...target, isDeleted: false, deletedAt: undefined });
   },
 
   addCategory: async (name, color) => {
-    const { activeVault, isUnlocked, categories } = get();
+    const { activeVault, isUnlocked, categories, cloudUser } = get();
     if (!activeVault || !isUnlocked) throw new Error('Vault is locked');
     assertNotRotating(activeVault.id);
 
@@ -467,13 +1073,20 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       color: color || '#22E3FF'
     };
     const nextCategories = [...categories, newCat];
-    await persistCategoriesRecord(activeVault, nextCategories);
-    set({ categories: nextCategories });
+    const shouldEnqueue = Boolean(cloudUser || activeVault.ownerUserId);
+    await persistCategoriesRecord(activeVault, nextCategories, shouldEnqueue, cloudUser?.id);
+    set({
+      categories: nextCategories,
+      ...(shouldEnqueue ? { syncStatus: get().aalState.needsAal2 ? 'mfa_required' : 'pending' } : {})
+    });
+    if (cloudUser && !get().aalState.needsAal2) {
+      void get().syncWithCloud();
+    }
     return newCat;
   },
 
   updateCategory: async (id, updates) => {
-    const { activeVault, isUnlocked, categories } = get();
+    const { activeVault, isUnlocked, categories, cloudUser } = get();
     if (!activeVault || !isUnlocked) throw new Error('Vault is locked');
     assertNotRotating(activeVault.id);
 
@@ -486,23 +1099,37 @@ export const useVaultStore = create<VaultState>((set, get) => ({
           }
         : c
     );
-    await persistCategoriesRecord(activeVault, nextCategories);
-    set({ categories: nextCategories });
+    const shouldEnqueue = Boolean(cloudUser || activeVault.ownerUserId);
+    await persistCategoriesRecord(activeVault, nextCategories, shouldEnqueue, cloudUser?.id);
+    set({
+      categories: nextCategories,
+      ...(shouldEnqueue ? { syncStatus: get().aalState.needsAal2 ? 'mfa_required' : 'pending' } : {})
+    });
+    if (cloudUser && !get().aalState.needsAal2) {
+      void get().syncWithCloud();
+    }
   },
 
   deleteCategory: async (id) => {
-    const { activeVault, isUnlocked, categories } = get();
+    const { activeVault, isUnlocked, categories, cloudUser } = get();
     if (!activeVault || !isUnlocked) throw new Error('Vault is locked');
     assertNotRotating(activeVault.id);
 
     // Deleting a category NEVER deletes its items; items stay intact and become uncategorized.
     const nextCategories = categories.filter((c) => c.id !== id);
-    await persistCategoriesRecord(activeVault, nextCategories);
-    set({ categories: nextCategories });
+    const shouldEnqueue = Boolean(cloudUser || activeVault.ownerUserId);
+    await persistCategoriesRecord(activeVault, nextCategories, shouldEnqueue, cloudUser?.id);
+    set({
+      categories: nextCategories,
+      ...(shouldEnqueue ? { syncStatus: get().aalState.needsAal2 ? 'mfa_required' : 'pending' } : {})
+    });
+    if (cloudUser && !get().aalState.needsAal2) {
+      void get().syncWithCloud();
+    }
   },
 
   importBackup: async (backupPackage, credentials) => {
-    const { activeVault, isUnlocked, categories, records } = get();
+    const { activeVault, isUnlocked, categories, records, cloudUser } = get();
     if (!activeVault || !isUnlocked) throw new Error('Vault is locked');
     assertNotRotating(activeVault.id);
 
@@ -517,23 +1144,35 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       }
     );
 
+    const deviceId = get().deviceId || (await storageManager.getOrCreateDeviceId());
+    const normalizedImported = result.decryptedItems.map((item) => ({
+      ...item,
+      version: item.version ?? 1,
+      deviceId: item.deviceId || deviceId
+    }));
+
     const rowsToPersist: EncryptedRecordRow[] = [...result.sealedRows];
     if (result.categoriesRow) {
       rowsToPersist.push(result.categoriesRow);
     }
 
+    const shouldEnqueue = Boolean(cloudUser || activeVault.ownerUserId);
     assertNotRotating(activeVault.id);
     if (rowsToPersist.length > 0) {
-      await storageManager.saveRecordsAtomic(activeVault.id, activeVault.saltHex, rowsToPersist);
+      await storageManager.saveRecordsAtomic(activeVault.id, activeVault.saltHex, rowsToPersist, {
+        enqueueForSync: shouldEnqueue,
+        ownerUserId: cloudUser?.id || activeVault.ownerUserId
+      });
     }
 
-    const nextRecords = [...records, ...result.decryptedItems];
+    const nextRecords = [...records, ...normalizedImported];
     const nextCategories = result.categoriesRow ? result.mergedCategories : categories;
 
     set({
       records: nextRecords,
       categories: nextCategories,
-      analytics: analyzeVaultHealth(nextRecords, get().preferences.passwordAgeThresholdDays)
+      analytics: analyzeVaultHealth(nextRecords, get().preferences.passwordAgeThresholdDays),
+      ...(shouldEnqueue ? { syncStatus: get().aalState.needsAal2 ? 'mfa_required' : 'pending' } : {})
     });
 
     await get().logAudit(
@@ -541,6 +1180,10 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       'INFO',
       `Imported ${result.decryptedItems.length} encrypted records cleanly`
     );
+
+    if (cloudUser && !get().aalState.needsAal2) {
+      void get().syncWithCloud();
+    }
 
     return {
       importedCount: result.decryptedItems.length,
@@ -564,7 +1207,9 @@ export const useVaultStore = create<VaultState>((set, get) => ({
         saltHex: activeVault.saltHex,
         kdfParams: activeVault.kdfParams,
         primaryWrappedDek: activeVault.primaryWrappedDek,
-        recoveryWrappedDek: activeVault.recoveryWrappedDek
+        recoveryWrappedDek: activeVault.recoveryWrappedDek,
+        envelopeVersion: activeVault.envelopeVersion ?? 1,
+        recoveryVersion: activeVault.recoveryVersion ?? 1
       },
       encryptedRecords: encryptedRows
     };
@@ -579,7 +1224,10 @@ export const useVaultStore = create<VaultState>((set, get) => ({
   },
 
   changeMasterPassword: async (currentPassword, newPassword, customKdfParams) => {
-    const { activeVault, isUnlocked } = get();
+    if (inFlightSync) {
+      await inFlightSync.catch(() => {});
+    }
+    const { activeVault, isUnlocked, cloudUser } = get();
     if (!activeVault || !isUnlocked) return false;
 
     const oldSaltHex = activeVault.saltHex;
@@ -587,7 +1235,7 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     set({ isRotatingPassword: true, errorMessage: null });
 
     try {
-      // 1. Verify current password & re-wrap DEK inside worker (does NOT re-encrypt items)
+      // 1. Verify current password & re-wrap primaryWrappedDek ONLY inside worker (never touch recoveryWrappedDek)
       const rotated = await cryptoBridge.rewrapDek(
         activeVault.id,
         oldSaltHex,
@@ -595,10 +1243,14 @@ export const useVaultStore = create<VaultState>((set, get) => ({
         activeVault.primaryWrappedDek,
         currentPassword,
         newPassword,
-        customKdfParams
+        customKdfParams,
+        {
+          userId: activeVault.ownerUserId || cloudUser?.id,
+          currentEnvelopeVersion: activeVault.envelopeVersion ?? 1
+        }
       );
 
-      // 2. Commit new saltHex, kdfParams, primaryWrappedDek, updatedAt in a single atomic IDB transaction
+      // 2. Commit new saltHex, kdfParams, primaryWrappedDek, envelopeVersion, updatedAt in a single atomic IDB transaction
       const updatedVault = await storageManager.rotateMasterPasswordAtomic(
         activeVault.id,
         oldSaltHex,
@@ -606,6 +1258,7 @@ export const useVaultStore = create<VaultState>((set, get) => ({
           newSaltHex: rotated.newSaltHex,
           newKdfParams: rotated.newKdfParams,
           newPrimaryWrappedDek: rotated.newPrimaryWrappedDek,
+          newEnvelopeVersion: rotated.newEnvelopeVersion,
           updatedAt: Date.now()
         }
       );
@@ -616,13 +1269,21 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       // 4. Broadcast cross-tab force-lock so all other open tabs wipe memory immediately
       broadcastForceLock(activeVault.id, updatedVault.saltHex);
 
+      rotatingVaults.delete(activeVault.id);
       set({ activeVault: updatedVault, isRotatingPassword: false });
       await get().refreshVaults();
       await get().logAudit(
         'VAULT',
         'WARNING',
-        'Master password updated and DEK envelope re-wrapped with fresh salt'
+        `Master password updated (envelope v${updatedVault.envelopeVersion}, recovery envelope preserved)`
       );
+
+      // 5. Push rotated primary envelope atomically to cloud if signed in & AAL2 satisfied
+      if (cloudUser && !get().aalState.needsAal2) {
+        await get().syncWithCloud();
+      } else if (cloudUser) {
+        set({ syncStatus: 'pending' });
+      }
       return true;
     } catch (e: any) {
       set({
@@ -685,12 +1346,1125 @@ export const useVaultStore = create<VaultState>((set, get) => ({
           }
         : {})
     });
+  },
+
+  // =========================================================================
+  // PHASE 3: Cloud Authentication, AAL2 TOTP MFA & Zero-Knowledge Cloud Sync
+  // =========================================================================
+
+  initCloudAuth: async () => {
+    const supabase = getSupabaseClient();
+    const deviceId = await storageManager.getOrCreateDeviceId();
+    set({ deviceId });
+
+    if (!supabase) {
+      await get().refreshVaults();
+      return () => {};
+    }
+
+    const { data } = await supabase.auth.getSession();
+    const session = data?.session ?? null;
+    const user = session?.user ? { id: session.user.id, email: session.user.email } : null;
+    set({ cloudSession: session, cloudUser: user });
+
+    await get().refreshVaults();
+    if (user) {
+      await get().refreshCloudAccountState();
+    }
+
+    const { data: sub } = supabase.auth.onAuthStateChange(async (event, nextSession) => {
+      const nextUser = nextSession?.user
+        ? { id: nextSession.user.id, email: nextSession.user.email }
+        : null;
+
+      if (event === 'SIGNED_OUT' || !nextUser) {
+        await get().lockVault();
+        set({
+          cloudSession: null,
+          cloudUser: null,
+          mfaFactors: [],
+          aalState: { currentLevel: null, nextLevel: null, needsAal2: false },
+          pendingCloudEnvelope: null,
+          pendingConflictCloudRow: null,
+          syncStatus: 'offline',
+          syncError: null
+        });
+        await get().refreshVaults();
+        return;
+      }
+
+      set({ cloudSession: nextSession, cloudUser: nextUser });
+      await get().refreshVaults();
+      await get().refreshCloudAccountState();
+    });
+
+    let onOnline: (() => void) | undefined;
+    if (typeof window !== 'undefined') {
+      onOnline = () => {
+        if (get().cloudUser && get().isUnlocked && !get().aalState.needsAal2) {
+          void get().syncWithCloud();
+        }
+      };
+      window.addEventListener('online', onOnline);
+    }
+
+    return () => {
+      sub?.subscription?.unsubscribe();
+      if (onOnline && typeof window !== 'undefined') {
+        window.removeEventListener('online', onOnline);
+      }
+    };
+  },
+
+  signUpWithEmail: async (email, password) => {
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error('Supabase client is not configured.');
+
+    set({ authLoading: true, authError: null });
+    try {
+      await ephemeralPasswordGuard.setAccountPassword(password);
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password
+      });
+
+      if (error) {
+        if ((error as any).status === 429 || error.message?.toLowerCase().includes('rate limit')) {
+          throw new Error('Too many confirmation requests. Please wait a minute before trying again.');
+        }
+        throw new Error(error.message);
+      }
+
+      const cleanEmail = email.trim();
+      if (data.user && !data.session) {
+        set({
+          authLoading: false,
+          authPendingEmailConfirmation: cleanEmail,
+          authError: null
+        });
+        return { needsEmailConfirmation: true };
+      }
+
+      const user = data.session?.user
+        ? { id: data.session.user.id, email: data.session.user.email }
+        : null;
+      set({
+        cloudSession: data.session,
+        cloudUser: user,
+        authPendingEmailConfirmation: null,
+        authLoading: false
+      });
+      await get().refreshVaults();
+      if (user) await get().refreshCloudAccountState();
+      return { needsEmailConfirmation: false };
+    } catch (e: any) {
+      ephemeralPasswordGuard.wipe();
+      set({ authLoading: false, authError: e?.message || 'Sign up failed' });
+      throw e;
+    }
+  },
+
+  resendSignupConfirmation: async (email) => {
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error('Supabase client is not configured.');
+    set({ authLoading: true, authError: null });
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim()
+      });
+      if (error) {
+        if ((error as any).status === 429 || error.message?.toLowerCase().includes('rate limit')) {
+          throw new Error('Rate limit reached. Wait 60 seconds before requesting another confirmation email.');
+        }
+        throw new Error(error.message);
+      }
+      set({ authLoading: false });
+    } catch (e: any) {
+      set({ authLoading: false, authError: e?.message || 'Failed to resend confirmation email' });
+      throw e;
+    }
+  },
+
+  clearPendingConfirmation: () => {
+    set({ authPendingEmailConfirmation: null, authError: null });
+  },
+
+  signInWithEmail: async (email, password) => {
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error('Supabase client is not configured.');
+    set({ authLoading: true, authError: null });
+    try {
+      await ephemeralPasswordGuard.setAccountPassword(password);
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password
+      });
+      if (error) {
+        if ((error as any).status === 429) {
+          throw new Error('Too many login attempts. Please wait a moment and try again.');
+        }
+        throw new Error(error.message);
+      }
+      const user = data.session?.user
+        ? { id: data.session.user.id, email: data.session.user.email }
+        : null;
+      set({
+        cloudSession: data.session,
+        cloudUser: user,
+        authPendingEmailConfirmation: null,
+        authLoading: false
+      });
+      await get().refreshVaults();
+      if (user) {
+        await get().refreshCloudAccountState();
+      }
+    } catch (e: any) {
+      ephemeralPasswordGuard.wipe();
+      set({ authLoading: false, authError: e?.message || 'Sign in failed' });
+      throw e;
+    }
+  },
+
+  signInWithGoogle: async () => {
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error('Supabase client is not configured.');
+    set({ authLoading: true, authError: null });
+    try {
+      const redirectTo =
+        typeof window !== 'undefined' ? window.location.origin : undefined;
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo }
+      });
+      if (error) throw new Error(error.message);
+      set({ authLoading: false });
+    } catch (e: any) {
+      set({ authLoading: false, authError: e?.message || 'Google sign-in failed' });
+      throw e;
+    }
+  },
+
+  signOut: async (options) => {
+    const supabase = getSupabaseClient();
+    syncRetryScheduler.reset();
+    await get().lockVault();
+    ephemeralPasswordGuard.wipe();
+
+    if (options?.wipeLocal) {
+      await storageManager.wipeAllLocalData();
+    }
+
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+
+    set({
+      cloudUser: null,
+      cloudSession: null,
+      authPendingEmailConfirmation: null,
+      mfaFactors: [],
+      aalState: { currentLevel: null, nextLevel: null, needsAal2: false },
+      pendingCloudEnvelope: null,
+      pendingConflictCloudRow: null,
+      syncStatus: 'offline',
+      syncError: null,
+      lastSyncedAt: null,
+      lastSyncedRevision: 0
+    });
+    await get().refreshVaults();
+  },
+
+  refreshMfaState: async () => {
+    const { cloudUser } = get();
+    if (!cloudUser) return;
+    try {
+      const mfa = await getMfaStatus();
+      set({ mfaFactors: mfa.factors, aalState: mfa.aal });
+    } catch (e: any) {
+      set({ authError: e?.message || 'Failed to inspect MFA state' });
+    }
+  },
+
+  refreshCloudAccountState: async () => {
+    const { cloudUser } = get();
+    if (!cloudUser) return;
+
+    await get().refreshMfaState();
+    const { aalState } = get();
+    if (aalState.needsAal2) {
+      syncRetryScheduler.reset();
+      set({ syncStatus: 'mfa_required', syncError: null });
+      return;
+    }
+
+    try {
+      const [cloudRow, syncState, allVaults] = await Promise.all([
+        fetchCloudVaultRow(cloudUser.id),
+        storageManager.getSyncState(cloudUser.id),
+        storageManager.getAllVaults()
+      ]);
+
+      const matchingLocal = allVaults.filter(
+        (v) => !v.ownerUserId || v.ownerUserId === cloudUser.id
+      );
+
+      if (cloudRow) {
+        assertServerRowSafety(cloudRow, syncState);
+
+        if (matchingLocal.length === 0) {
+          // Brand-new device with cloud vault waiting for Master Password / Recovery Key unlock
+          set({
+            pendingCloudEnvelope: cloudRow,
+            lastSyncedRevision: syncState?.lastSyncedRevision ?? 0,
+            lastSyncedAt: syncState?.lastSyncedAt ?? null,
+            syncStatus: 'pending, unlock to sync',
+            syncError: null
+          });
+          return;
+        }
+      } else if (syncState && syncState.highestSeenRevision > 0) {
+        const confirmedAal = await checkAal2Satisfied();
+        if (confirmedAal.needsAal2) {
+          syncRetryScheduler.reset();
+          set({ syncStatus: 'mfa_required', syncError: null });
+          return;
+        }
+        set({
+          syncStatus: 'deleted_remotely',
+          syncError: 'Cloud vault data was deleted remotely.'
+        });
+        return;
+      }
+
+      if (get().isUnlocked && get().activeVault) {
+        await get().syncWithCloud();
+      } else if (matchingLocal.length > 0) {
+        const queue = await storageManager.getPendingQueue(matchingLocal[0].id);
+        set({
+          syncStatus: queue.length > 0 || cloudRow ? 'pending, unlock to sync' : 'synced',
+          lastSyncedRevision: syncState?.lastSyncedRevision ?? 0,
+          lastSyncedAt: syncState?.lastSyncedAt ?? null
+        });
+      }
+    } catch (e: any) {
+      const msg = e?.message || 'Cloud check failed';
+      if (msg.includes('MFA_REQUIRED') || msg.includes('AAL2_REQUIRED')) {
+        syncRetryScheduler.reset();
+        set({ syncStatus: 'mfa_required', syncError: msg });
+        return;
+      }
+      set({ syncStatus: 'error', syncError: msg });
+    }
+  },
+
+  verifyMfaChallenge: async (factorId, code) => {
+    set({ authLoading: true, authError: null });
+    try {
+      await verifyTotpFactor(factorId, code);
+      await get().refreshMfaState();
+      set({
+        authLoading: false,
+        syncError: null,
+        ...(get().syncStatus === 'mfa_required' ? { syncStatus: 'pending' } : {})
+      });
+      await get().refreshCloudAccountState();
+    } catch (e: any) {
+      set({ authLoading: false, authError: e?.message || 'TOTP verification failed' });
+      throw e;
+    }
+  },
+
+  enrollTotp: async (friendlyName) => {
+    set({ authLoading: true, authError: null });
+    try {
+      const data = await enrollTotpFactor(friendlyName);
+      await get().refreshMfaState();
+      set({ authLoading: false });
+      return data;
+    } catch (e: any) {
+      set({ authLoading: false, authError: e?.message || 'TOTP enrollment failed' });
+      throw e;
+    }
+  },
+
+  verifyTotpEnrollment: async (factorId, code) => {
+    set({ authLoading: true, authError: null });
+    try {
+      await verifyTotpFactor(factorId, code);
+      await get().refreshMfaState();
+      set({
+        authLoading: false,
+        syncError: null,
+        ...(get().syncStatus === 'mfa_required' ? { syncStatus: 'pending' } : {})
+      });
+      if (get().cloudUser) {
+        await get().refreshCloudAccountState();
+      }
+    } catch (e: any) {
+      set({ authLoading: false, authError: e?.message || 'TOTP verification failed' });
+      throw e;
+    }
+  },
+
+  unenrollTotp: async (factorId) => {
+    set({ authLoading: true, authError: null });
+    try {
+      await unenrollTotpFactor(factorId);
+      await get().refreshMfaState();
+      set({ authLoading: false });
+    } catch (e: any) {
+      set({ authLoading: false, authError: e?.message || 'Failed to unenroll TOTP factor' });
+      throw e;
+    }
+  },
+
+  syncWithCloud: async () => {
+    if (inFlightSync) {
+      await inFlightSync.catch(() => {});
+    }
+
+    const runSync = async () => {
+      const initialSnap = get();
+      if (!initialSnap.cloudUser) {
+        set({ syncStatus: 'offline' });
+        return;
+      }
+
+      const liveAal = await checkAal2Satisfied();
+      if (liveAal.needsAal2 || initialSnap.aalState.needsAal2) {
+        syncRetryScheduler.reset();
+        set({
+          syncStatus: 'mfa_required',
+          aalState: {
+            currentLevel: liveAal.currentLevel,
+            nextLevel: liveAal.nextLevel,
+            needsAal2: true
+          }
+        });
+        return;
+      }
+
+      if (!initialSnap.isUnlocked || !initialSnap.activeVault) {
+        const targetVault = initialSnap.activeVault || initialSnap.availableVaults[0];
+        if (targetVault) {
+          const q = await storageManager.getPendingQueue(targetVault.id);
+          set({ syncStatus: q.length > 0 ? 'pending, unlock to sync' : initialSnap.syncStatus });
+        } else {
+          set({ syncStatus: 'pending, unlock to sync' });
+        }
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        set({ syncStatus: 'pending' });
+        return;
+      }
+
+      const lockVaultId = initialSnap.activeVault.id;
+      try {
+        await storageManager.withVaultWriteLock(lockVaultId, async () => {
+          const fresh = get();
+          const cloudUser = fresh.cloudUser;
+          const activeVault = fresh.activeVault;
+          if (!cloudUser || !fresh.isUnlocked || !activeVault || activeVault.id !== lockVaultId) {
+            return;
+          }
+          if (rotatingVaults.has(activeVault.id)) {
+            return;
+          }
+          const storedMeta = await storageManager.getVaultMetadata(activeVault.id);
+          if (!storedMeta || storedMeta.saltHex !== activeVault.saltHex) {
+            throw new Error('STALE_VAULT_SESSION: Stored vault salt does not match active session.');
+          }
+          const localRecords = fresh.records;
+          const localCategories = fresh.categories;
+        const syncState = await storageManager.getSyncState(cloudUser.id);
+        const queue = await storageManager.getPendingQueue(activeVault.id);
+        const cloudRow = await fetchCloudVaultRow(cloudUser.id);
+
+        // 1. Remote deletion detection (NEVER resurrect via expected_revision = 0!)
+        if (!cloudRow) {
+          if (syncState && syncState.highestSeenRevision > 0) {
+            syncRetryScheduler.reset();
+            set({
+              syncStatus: 'deleted_remotely',
+              syncError: 'Encrypted cloud vault was deleted from another session or the console.'
+            });
+            return;
+          }
+
+          // First initial upload (expected_revision = 0 -> revision = 1)
+          const plaintext = serializeCloudVaultPlaintext({
+            vaultName: activeVault.name,
+            vaultColor: activeVault.color,
+            records: localRecords,
+            categories: localCategories
+          });
+          const envVer = activeVault.envelopeVersion ?? 1;
+          const recVer = activeVault.recoveryVersion ?? 1;
+          const sealed = await cryptoBridge.sealCloudPayload(
+            activeVault.id,
+            activeVault.saltHex,
+            cloudUser.id,
+            1,
+            envVer,
+            SCHEMA_VERSION,
+            plaintext
+          );
+
+          const rpcRes = await pushCloudVaultRevision({
+            expectedRevision: 0,
+            vaultId: activeVault.id,
+            primaryWrappedDek: activeVault.primaryWrappedDek,
+            recoveryWrappedDek: activeVault.recoveryWrappedDek,
+            saltHex: activeVault.saltHex,
+            kdfParams: activeVault.kdfParams,
+            envelopeVersion: envVer,
+            recoveryVersion: recVer,
+            schemaVersion: SCHEMA_VERSION,
+            ciphertext: sealed.ciphertext,
+            nonce: sealed.nonce
+          });
+
+          if (rpcRes.status === 'ok') {
+            const rev = rpcRes.revision ?? 1;
+            const now = Date.now();
+            const devId = get().deviceId || (await storageManager.getOrCreateDeviceId());
+            await storageManager.saveSyncState({
+              userId: cloudUser.id,
+              vaultId: activeVault.id,
+              lastSyncedRevision: rev,
+              highestSeenRevision: Math.max(syncState?.highestSeenRevision ?? 0, rev),
+              highestSeenEnvelopeVersion: rpcRes.envelope_version ?? envVer,
+              highestSeenRecoveryVersion: rpcRes.recovery_version ?? recVer,
+              lastSyncedAt: now,
+              deviceId: devId
+            });
+            await storageManager.clearPendingQueue(activeVault.id);
+            syncRetryScheduler.reset();
+            set({
+              syncStatus: 'synced',
+              syncError: null,
+              lastSyncedAt: now,
+              lastSyncedRevision: rev
+            });
+            return;
+          }
+
+          if (rpcRes.status === 'mfa_required') {
+            syncRetryScheduler.reset();
+            set({
+              syncStatus: 'mfa_required',
+              syncError: 'TOTP 2FA verification required to push vault changes.'
+            });
+            return;
+          }
+
+          if (rpcRes.status === 'conflict') {
+            set({ syncStatus: 'pending' });
+            syncRetryScheduler.schedule(() => get().syncWithCloud());
+            return;
+          }
+          throw new Error('Unauthorized cloud push.');
+        }
+
+        // 2. Validate hard Argon2id floor & monotonic anti-rollback high-water marks
+        assertServerRowSafety(cloudRow, syncState);
+
+        // 3. First-sync dual-data conflict detection (different vaultId with zero local sync baseline)
+        if ((!syncState || syncState.highestSeenRevision === 0) && cloudRow.vault_id !== activeVault.id) {
+          syncRetryScheduler.reset();
+          set({
+            syncStatus: 'conflict',
+            pendingConflictCloudRow: cloudRow,
+            syncError: 'Both this device and your cloud account hold separate encrypted vaults.'
+          });
+          return;
+        }
+
+        // 4. Cross-device Master Password rotation / envelope version bump -> force-lock immediately!
+        // Only trigger remote force-lock when server advanced ahead of or diverged at same envelope_version,
+        // NOT when this device legitimately rotated Master Password offline (localEnvVer > cloudRow.envelope_version).
+        const localEnvVer = activeVault.envelopeVersion ?? 1;
+        if (
+          cloudRow.envelope_version > localEnvVer ||
+          (cloudRow.envelope_version === localEnvVer && cloudRow.salt_hex !== activeVault.saltHex)
+        ) {
+          const updatedMeta: VaultMetadata = {
+            ...activeVault,
+            saltHex: cloudRow.salt_hex,
+            kdfParams: cloudRow.kdf_params,
+            primaryWrappedDek: cloudRow.primary_wrapped_dek,
+            envelopeVersion: cloudRow.envelope_version,
+            ...(cloudRow.recovery_wrapped_dek &&
+            cloudRow.recovery_version >= (activeVault.recoveryVersion ?? 1)
+              ? {
+                  recoveryWrappedDek: cloudRow.recovery_wrapped_dek,
+                  recoveryVersion: cloudRow.recovery_version
+                }
+              : {}),
+            updatedAt: Date.now()
+          };
+          await storageManager.saveVaultMetadata(updatedMeta);
+
+          const devId = get().deviceId || (await storageManager.getOrCreateDeviceId());
+          await storageManager.saveSyncState({
+            userId: cloudUser.id,
+            vaultId: activeVault.id,
+            lastSyncedRevision: syncState?.lastSyncedRevision ?? 0,
+            highestSeenRevision: Math.max(syncState?.highestSeenRevision ?? 0, cloudRow.revision),
+            highestSeenEnvelopeVersion: cloudRow.envelope_version,
+            highestSeenRecoveryVersion: Math.max(
+              syncState?.highestSeenRecoveryVersion ?? 0,
+              cloudRow.recovery_version
+            ),
+            lastSyncedAt: syncState?.lastSyncedAt ?? null,
+            deviceId: devId
+          });
+
+          broadcastForceLock(activeVault.id, cloudRow.salt_hex);
+          await get().lockVault();
+          set({
+            syncStatus: 'pending, unlock to sync',
+            syncError:
+              'Master password was changed on another device. Unlock with your new Master Password to resume sync.'
+          });
+          return;
+        }
+
+        // 5. Check if already up to date
+        const localRecVer = activeVault.recoveryVersion ?? 1;
+        const envelopeMigratedLocally =
+          localEnvVer > cloudRow.envelope_version || localRecVer > cloudRow.recovery_version;
+        const lastSyncedRev = syncState?.lastSyncedRevision ?? 0;
+
+        if (
+          cloudRow.revision === lastSyncedRev &&
+          queue.length === 0 &&
+          !envelopeMigratedLocally &&
+          lastSyncedRev > 0
+        ) {
+          syncRetryScheduler.reset();
+          set({
+            syncStatus: 'synced',
+            syncError: null,
+            lastSyncedAt: syncState?.lastSyncedAt ?? Date.now(),
+            lastSyncedRevision: cloudRow.revision
+          });
+          return;
+        }
+
+        // 6. Open remote payload inside Web Worker (using matching DEK bound to cloudRow revision/envelope)
+        const opened = await cryptoBridge.openCloudPayload(
+          cloudRow.vault_id,
+          activeVault.saltHex,
+          cloudUser.id,
+          cloudRow.revision,
+          cloudRow.envelope_version,
+          cloudRow.schema_version,
+          cloudRow.ciphertext,
+          cloudRow.nonce
+        );
+        const parsedCloud = JSON.parse(opened.plaintext);
+        const rawCloudRecords: DecryptedRecord[] = Array.isArray(parsedCloud.records)
+          ? parsedCloud.records
+          : [];
+        const cloudCategories: VaultCategory[] = Array.isArray(parsedCloud.categories)
+          ? parsedCloud.categories
+          : [];
+
+        // Respect permanent deletions queued locally while offline
+        const deletedQueueIds = new Set(
+          queue.filter((q) => q.op === 'delete').map((q) => q.id)
+        );
+        const cloudRecords = rawCloudRecords.filter((r) => !deletedQueueIds.has(r.id));
+
+        const devId = get().deviceId || (await storageManager.getOrCreateDeviceId());
+        const { merged: mergedRecords } = mergeVaultRecords(
+          localRecords,
+          cloudRecords,
+          {
+            targetVaultId: activeVault.id,
+            currentDeviceId: devId,
+            generateId: () => generateCsprngId('rec'),
+            purgeOldTombstones: true
+          }
+        );
+        const mergedCategories = mergeVaultCategories(localCategories, cloudCategories);
+
+        const needPush =
+          queue.length > 0 ||
+          envelopeMigratedLocally ||
+          mergedRecords.length !== rawCloudRecords.length ||
+          JSON.stringify(mergedRecords) !== JSON.stringify(rawCloudRecords) ||
+          JSON.stringify(mergedCategories) !== JSON.stringify(cloudCategories);
+
+        const sealedLocalRows = await sealAllRecordsForStorage(
+          activeVault.id,
+          activeVault.saltHex,
+          mergedRecords,
+          mergedCategories
+        );
+
+        if (!needPush) {
+          // Pure fast-forward pull
+          const now = Date.now();
+          const nextSyncState: SyncStateRow = {
+            userId: cloudUser.id,
+            vaultId: activeVault.id,
+            lastSyncedRevision: cloudRow.revision,
+            highestSeenRevision: Math.max(syncState?.highestSeenRevision ?? 0, cloudRow.revision),
+            highestSeenEnvelopeVersion: Math.max(
+              syncState?.highestSeenEnvelopeVersion ?? 0,
+              cloudRow.envelope_version
+            ),
+            highestSeenRecoveryVersion: Math.max(
+              syncState?.highestSeenRecoveryVersion ?? 0,
+              cloudRow.recovery_version
+            ),
+            lastSyncedAt: now,
+            deviceId: devId
+          };
+          await storageManager.replaceVaultRecordsAtomic(null, activeVault, sealedLocalRows, nextSyncState);
+          syncRetryScheduler.reset();
+          set({
+            records: mergedRecords,
+            categories: mergedCategories,
+            analytics: analyzeVaultHealth(
+              mergedRecords,
+              get().preferences.passwordAgeThresholdDays
+            ),
+            syncStatus: 'synced',
+            syncError: null,
+            lastSyncedAt: now,
+            lastSyncedRevision: cloudRow.revision
+          });
+          return;
+        }
+
+        // Push merged state via atomic SQL CAS
+        const targetRevision = cloudRow.revision + 1;
+        const plaintext = serializeCloudVaultPlaintext({
+          vaultName: activeVault.name,
+          vaultColor: activeVault.color,
+          records: mergedRecords,
+          categories: mergedCategories
+        });
+        const sealedCloud = await cryptoBridge.sealCloudPayload(
+          activeVault.id,
+          activeVault.saltHex,
+          cloudUser.id,
+          targetRevision,
+          localEnvVer,
+          SCHEMA_VERSION,
+          plaintext
+        );
+
+        const rpcRes = await pushCloudVaultRevision({
+          expectedRevision: cloudRow.revision,
+          vaultId: activeVault.id,
+          primaryWrappedDek: activeVault.primaryWrappedDek,
+          recoveryWrappedDek: activeVault.recoveryWrappedDek,
+          saltHex: activeVault.saltHex,
+          kdfParams: activeVault.kdfParams,
+          envelopeVersion: localEnvVer,
+          recoveryVersion: Math.max(localRecVer, cloudRow.recovery_version),
+          schemaVersion: SCHEMA_VERSION,
+          ciphertext: sealedCloud.ciphertext,
+          nonce: sealedCloud.nonce
+        });
+
+        if (rpcRes.status === 'ok') {
+          const rev = rpcRes.revision ?? targetRevision;
+          const now = Date.now();
+          const nextSyncState: SyncStateRow = {
+            userId: cloudUser.id,
+            vaultId: activeVault.id,
+            lastSyncedRevision: rev,
+            highestSeenRevision: Math.max(syncState?.highestSeenRevision ?? 0, rev),
+            highestSeenEnvelopeVersion: Math.max(
+              syncState?.highestSeenEnvelopeVersion ?? 0,
+              rpcRes.envelope_version ?? localEnvVer
+            ),
+            highestSeenRecoveryVersion: Math.max(
+              syncState?.highestSeenRecoveryVersion ?? 0,
+              rpcRes.recovery_version ?? localRecVer
+            ),
+            lastSyncedAt: now,
+            deviceId: devId
+          };
+
+          await storageManager.replaceVaultRecordsAtomic(null, activeVault, sealedLocalRows, nextSyncState);
+          syncRetryScheduler.reset();
+          set({
+            records: mergedRecords,
+            categories: mergedCategories,
+            analytics: analyzeVaultHealth(
+              mergedRecords,
+              get().preferences.passwordAgeThresholdDays
+            ),
+            syncStatus: 'synced',
+            syncError: null,
+            lastSyncedAt: now,
+            lastSyncedRevision: rev
+          });
+        } else if (rpcRes.status === 'mfa_required') {
+          syncRetryScheduler.reset();
+          set({
+            syncStatus: 'mfa_required',
+            syncError: 'TOTP 2FA verification required to push vault changes.'
+          });
+        } else if (rpcRes.status === 'conflict') {
+          set({ syncStatus: 'pending' });
+          syncRetryScheduler.schedule(() => get().syncWithCloud());
+        } else {
+          throw new Error('Unauthorized cloud sync push.');
+        }
+        });
+      } catch (e: any) {
+        const msg = e?.message || 'Cloud sync failed.';
+        if (isSecurityOrFatalSyncError(msg)) {
+          syncRetryScheduler.reset();
+          set({
+            syncStatus:
+              msg.includes('AAL2_REQUIRED') || msg.includes('MFA_REQUIRED')
+                ? 'mfa_required'
+                : 'error',
+            syncError: msg
+          });
+        } else {
+          set({ syncStatus: 'pending', syncError: msg });
+          syncRetryScheduler.schedule(() => get().syncWithCloud());
+        }
+      }
+    };
+
+    const current = runSync().finally(() => {
+      if (inFlightSync === current) {
+        inFlightSync = null;
+      }
+    });
+    inFlightSync = current;
+    await current;
+  },
+
+  resolveDualDataConflict: async (mode, opts) => {
+    const { cloudUser, activeVault, isUnlocked, pendingConflictCloudRow } = get();
+    if (!cloudUser || !pendingConflictCloudRow) {
+      throw new Error('No dual-data conflict to resolve.');
+    }
+
+    const cloudRow = pendingConflictCloudRow;
+    assertServerRowSafety(cloudRow, await storageManager.getSyncState(cloudUser.id));
+
+    if (mode === 'keep_cloud') {
+      if (activeVault) {
+        await storageManager.deleteVault(activeVault.id);
+      }
+      await get().lockVault();
+      set({
+        pendingCloudEnvelope: cloudRow,
+        pendingConflictCloudRow: null,
+        syncStatus: 'pending, unlock to sync',
+        syncError: null
+      });
+      if (opts?.cloudPassword) {
+        await get().unlockCloudVaultWithPassword(opts.cloudPassword);
+      } else if (opts?.cloudRecoveryKeyHex) {
+        await get().unlockCloudVaultWithRecovery(opts.cloudRecoveryKeyHex);
+      }
+      await get().refreshVaults();
+      return {};
+    }
+
+    if (!isUnlocked || !activeVault) {
+      throw new Error('Local vault must be unlocked to merge or keep local data.');
+    }
+
+    if (mode === 'merge') {
+      if (!opts?.cloudPassword && !opts?.cloudRecoveryKeyHex) {
+        throw new Error('Unlock cloud vault with its Master Password or Recovery Key to merge.');
+      }
+
+      const localRows = await storageManager.getEncryptedRecords(activeVault.id);
+      const devId = get().deviceId || (await storageManager.getOrCreateDeviceId());
+
+      const merged = await cryptoBridge.mergeCloudWithLocal({
+        localVaultId: activeVault.id,
+        localSaltHex: activeVault.saltHex,
+        userId: cloudUser.id,
+        deviceId: devId,
+        localRows,
+        cloudRow,
+        cloudPassword: opts.cloudPassword,
+        cloudRecoveryKeyHex: opts.cloudRecoveryKeyHex
+      });
+
+      const rpcRes = await pushCloudVaultRevision({
+        expectedRevision: cloudRow.revision,
+        vaultId: cloudRow.vault_id,
+        primaryWrappedDek: cloudRow.primary_wrapped_dek,
+        recoveryWrappedDek: cloudRow.recovery_wrapped_dek,
+        saltHex: cloudRow.salt_hex,
+        kdfParams: cloudRow.kdf_params,
+        envelopeVersion: cloudRow.envelope_version,
+        recoveryVersion: cloudRow.recovery_version,
+        schemaVersion: cloudRow.schema_version,
+        ciphertext: merged.cloudSealedPayload.ciphertext,
+        nonce: merged.cloudSealedPayload.nonce
+      });
+
+      if (rpcRes.status !== 'ok') {
+        throw new Error('Cloud conflict occurred during merge; retry merge.');
+      }
+
+      const now = Date.now();
+      const cloudMeta: VaultMetadata = {
+        id: cloudRow.vault_id,
+        name: activeVault.name || 'VaultForge Vault',
+        color: activeVault.color || '#2F6BFF',
+        saltHex: cloudRow.salt_hex,
+        kdfParams: cloudRow.kdf_params,
+        primaryWrappedDek: cloudRow.primary_wrapped_dek,
+        recoveryWrappedDek: cloudRow.recovery_wrapped_dek || activeVault.recoveryWrappedDek,
+        ownerUserId: cloudUser.id,
+        envelopeVersion: cloudRow.envelope_version,
+        recoveryVersion: cloudRow.recovery_version,
+        preferredAuthMethod: 'password',
+        createdAt: activeVault.createdAt,
+        updatedAt: now
+      };
+
+      const rowsToSave = merged.categoriesRow
+        ? [...merged.sealedLocalRows, merged.categoriesRow]
+        : merged.sealedLocalRows;
+
+      const rev = rpcRes.revision ?? merged.targetRevision;
+      await storageManager.replaceVaultRecordsAtomic(
+        activeVault.id,
+        cloudMeta,
+        rowsToSave,
+        {
+          userId: cloudUser.id,
+          vaultId: cloudMeta.id,
+          lastSyncedRevision: rev,
+          highestSeenRevision: rev,
+          highestSeenEnvelopeVersion: cloudRow.envelope_version,
+          highestSeenRecoveryVersion: cloudRow.recovery_version,
+          lastSyncedAt: now,
+          deviceId: devId
+        }
+      );
+
+      set({
+        activeVault: cloudMeta,
+        records: merged.mergedRecords,
+        categories: merged.mergedCategories,
+        analytics: analyzeVaultHealth(
+          merged.mergedRecords,
+          get().preferences.passwordAgeThresholdDays
+        ),
+        pendingConflictCloudRow: null,
+        syncStatus: 'synced',
+        syncError: null,
+        lastSyncedAt: now,
+        lastSyncedRevision: rev
+      });
+      await get().refreshVaults();
+      return { conflictCopyCount: merged.conflictCopyCount };
+    }
+
+    // mode === 'keep_local'
+    if (!opts?.localPassword) {
+      throw new Error('Confirm your local Master Password to overwrite the cloud vault with local data.');
+    }
+
+    const oldSaltHex = activeVault.saltHex;
+    const targetEnvVer = cloudRow.envelope_version + 1;
+    const targetRecVer = cloudRow.recovery_version + 1;
+
+    const rotatedPrimary = await cryptoBridge.rewrapDek(
+      activeVault.id,
+      oldSaltHex,
+      activeVault.kdfParams,
+      activeVault.primaryWrappedDek,
+      opts.localPassword,
+      opts.localPassword,
+      opts.customKdfParams || activeVault.kdfParams,
+      {
+        userId: cloudUser.id,
+        currentEnvelopeVersion: activeVault.envelopeVersion ?? 1,
+        minEnvelopeVersion: targetEnvVer
+      }
+    );
+
+    const rotatedRecovery = await cryptoBridge.rotateRecoveryEnvelope(
+      activeVault.id,
+      oldSaltHex,
+      cloudUser.id,
+      targetRecVer,
+      opts.customKdfParams
+    );
+
+    await cryptoBridge.commitSessionSalt(activeVault.id, oldSaltHex, rotatedPrimary.newSaltHex);
+
+    const now = Date.now();
+    const nextMeta: VaultMetadata = {
+      ...activeVault,
+      ownerUserId: cloudUser.id,
+      saltHex: rotatedPrimary.newSaltHex,
+      kdfParams: rotatedPrimary.newKdfParams,
+      primaryWrappedDek: rotatedPrimary.newPrimaryWrappedDek,
+      recoveryWrappedDek: rotatedRecovery.recoveryWrappedDek,
+      envelopeVersion: rotatedPrimary.newEnvelopeVersion,
+      recoveryVersion: rotatedRecovery.recoveryVersion,
+      updatedAt: now
+    };
+
+    const plaintext = serializeCloudVaultPlaintext({
+      vaultName: nextMeta.name,
+      vaultColor: nextMeta.color,
+      records: get().records,
+      categories: get().categories
+    });
+    const targetRevision = cloudRow.revision + 1;
+    const sealed = await cryptoBridge.sealCloudPayload(
+      nextMeta.id,
+      nextMeta.saltHex,
+      cloudUser.id,
+      targetRevision,
+      nextMeta.envelopeVersion!,
+      SCHEMA_VERSION,
+      plaintext
+    );
+
+    const rpcRes = await pushCloudVaultRevision({
+      expectedRevision: cloudRow.revision,
+      vaultId: nextMeta.id,
+      primaryWrappedDek: nextMeta.primaryWrappedDek,
+      recoveryWrappedDek: nextMeta.recoveryWrappedDek,
+      saltHex: nextMeta.saltHex,
+      kdfParams: nextMeta.kdfParams,
+      envelopeVersion: nextMeta.envelopeVersion!,
+      recoveryVersion: nextMeta.recoveryVersion!,
+      schemaVersion: SCHEMA_VERSION,
+      ciphertext: sealed.ciphertext,
+      nonce: sealed.nonce
+    });
+
+    if (rpcRes.status !== 'ok') {
+      throw new Error('Cloud conflict while pushing Keep Local; retry sync.');
+    }
+
+    const sealedLocalRows = await sealAllRecordsForStorage(
+      nextMeta.id,
+      nextMeta.saltHex,
+      get().records,
+      get().categories
+    );
+    const devId = get().deviceId || (await storageManager.getOrCreateDeviceId());
+    const rev = rpcRes.revision ?? targetRevision;
+
+    await storageManager.replaceVaultRecordsAtomic(null, nextMeta, sealedLocalRows, {
+      userId: cloudUser.id,
+      vaultId: nextMeta.id,
+      lastSyncedRevision: rev,
+      highestSeenRevision: rev,
+      highestSeenEnvelopeVersion: nextMeta.envelopeVersion!,
+      highestSeenRecoveryVersion: nextMeta.recoveryVersion!,
+      lastSyncedAt: now,
+      deviceId: devId
+    });
+
+    set({
+      activeVault: nextMeta,
+      pendingConflictCloudRow: null,
+      syncStatus: 'synced',
+      syncError: null,
+      lastSyncedAt: now,
+      lastSyncedRevision: rev
+    });
+    await get().refreshVaults();
+    return { newRecoveryKeyHex: rotatedRecovery.recoveryKeyHex };
+  },
+
+  resolveRemoteDeletion: async (mode) => {
+    const { cloudUser, activeVault, isUnlocked } = get();
+    if (!cloudUser) throw new Error('Not signed in.');
+
+    if (mode === 'wipe_local') {
+      await get().wipeLocalAccountData(activeVault?.id);
+      set({ syncStatus: 'offline', syncError: null });
+      return;
+    }
+
+    if (!isUnlocked || !activeVault) {
+      throw new Error('Unlock your local vault first to re-upload it to the cloud.');
+    }
+
+    await storageManager.deleteSyncState(cloudUser.id);
+    set({ syncStatus: 'pending', syncError: null });
+    await get().syncWithCloud();
+  },
+
+  deleteCloudVaultData: async (options) => {
+    const { cloudUser, activeVault } = get();
+    if (!cloudUser) throw new Error('Not signed in.');
+
+    const res = await deleteCloudVaultRow(cloudUser.id);
+    if (res.status === 'mfa_required') {
+      syncRetryScheduler.reset();
+      set({
+        syncStatus: 'mfa_required',
+        syncError:
+          'AAL2_REQUIRED: Verify your 6-digit TOTP authenticator code before deleting cloud vault data.'
+      });
+      return res;
+    }
+
+    if (res.status === 'not_found') {
+      return res;
+    }
+
+    await storageManager.deleteSyncState(cloudUser.id);
+
+    if (options?.wipeLocal) {
+      await get().wipeLocalAccountData(activeVault?.id);
+    }
+
+    set({
+      syncStatus: options?.wipeLocal ? 'offline' : 'synced',
+      syncError: null,
+      lastSyncedAt: null,
+      lastSyncedRevision: 0,
+      pendingCloudEnvelope: null,
+      pendingConflictCloudRow: null
+    });
+    return res;
+  },
+
+  wipeLocalAccountData: async (vaultId) => {
+    await get().lockVault();
+    if (vaultId) {
+      await storageManager.deleteVault(vaultId);
+    } else {
+      await storageManager.wipeAllLocalData();
+    }
+    set({
+      availableVaults: [],
+      pendingCloudEnvelope: null,
+      pendingConflictCloudRow: null,
+      accountMismatchVaultId: null
+    });
+    await get().refreshVaults();
   }
 }));
 
 async function persistCategoriesRecord(
   vault: VaultMetadata,
-  categories: VaultCategory[]
+  categories: VaultCategory[],
+  enqueueForSync = false,
+  ownerUserId?: string
 ): Promise<void> {
   const catRecordId = `vf_categories_${vault.id}`;
   const now = Date.now();
@@ -721,7 +2495,10 @@ async function persistCategoriesRecord(
   };
 
   assertNotRotating(vault.id);
-  await storageManager.saveRecordsAtomic(vault.id, vault.saltHex, [row]);
+  await storageManager.saveRecordsAtomic(vault.id, vault.saltHex, [row], {
+    enqueueForSync,
+    ownerUserId: ownerUserId || vault.ownerUserId
+  });
 }
 
 // Subscribe to cross-tab force-lock broadcasts

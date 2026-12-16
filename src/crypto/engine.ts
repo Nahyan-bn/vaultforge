@@ -5,6 +5,16 @@
  */
 
 import sodium from 'libsodium-wrappers-sumo';
+import {
+  HARD_FLOOR_MEMLIMIT,
+  HARD_FLOOR_OPSLIMIT,
+  MAX_CLOUD_CIPHERTEXT_BYTES,
+  validateArgon2Floor,
+  buildPrimaryDekAad,
+  buildRecoveryDekAad,
+  buildCloudPayloadAad
+} from './kdfFloor';
+import { mergeVaultRecords, mergeVaultCategories } from '../utils/syncMerge';
 import type {
   WorkerRequest,
   WorkerResponse,
@@ -13,15 +23,13 @@ import type {
   EncryptedPayload,
   WorkerEncryptedRow,
   UnlockWorkerResult,
+  MergeCloudWorkerResult,
   ImportBackupWorkerResult
 } from './types';
 import type { DecryptedRecord, VaultCategory } from '../types/vault';
 
-const MIN_OWASP_MEMLIMIT = 19 * 1024 * 1024; // 19 MiB
-const MIN_OWASP_OPSLIMIT = 2;
-
-const DEK_ENVELOPE_AD = 'VAULTFORGE_DEK_ENVELOPE_V1';
-const RECOVERY_ENVELOPE_AD = 'VAULTFORGE_RECOVERY_ENVELOPE_V1';
+const LEGACY_DEK_ENVELOPE_AD = 'VAULTFORGE_DEK_ENVELOPE_V1';
+const LEGACY_RECOVERY_ENVELOPE_AD = 'VAULTFORGE_RECOVERY_ENVELOPE_V1';
 
 const PASSPHRASE_WORDS = [
   'acid', 'acorn', 'acre', 'acts', 'afar', 'affix', 'aged', 'agent', 'agile', 'aging',
@@ -80,8 +88,8 @@ function requireActiveSession(vaultId: string, saltHex: string): ActiveSession {
 }
 
 function enforceOwaspKdfParams(params?: Partial<KdfParams>): KdfParams {
-  const opslimit = Math.max(MIN_OWASP_OPSLIMIT, Math.floor(params?.opslimit ?? 3));
-  const memlimit = Math.max(MIN_OWASP_MEMLIMIT, Math.floor(params?.memlimit ?? 64 * 1024 * 1024));
+  const opslimit = Math.max(HARD_FLOOR_OPSLIMIT, Math.floor(params?.opslimit ?? 3));
+  const memlimit = Math.max(HARD_FLOOR_MEMLIMIT, Math.floor(params?.memlimit ?? 64 * 1024 * 1024));
   return {
     opslimit,
     memlimit,
@@ -89,24 +97,30 @@ function enforceOwaspKdfParams(params?: Partial<KdfParams>): KdfParams {
   };
 }
 
-function wrapDekBytes(dek: Uint8Array, kek: Uint8Array, context: string): WrappedKey {
+function wrapDekBytes(
+  dek: Uint8Array,
+  kek: Uint8Array,
+  adStr: string,
+  extra?: Partial<WrappedKey>
+): WrappedKey {
   const nonce = sodium.randombytes_buf(24);
-  const ad = sodium.from_string(context);
+  const ad = sodium.from_string(adStr);
   const encrypted = sodium.crypto_aead_xchacha20poly1305_ietf_encrypt(dek, ad, null, nonce, kek);
   const cipherDek = encrypted.subarray(0, 32);
   const tag = encrypted.subarray(32);
   return {
     nonceHex: sodium.to_hex(nonce),
     tagHex: sodium.to_hex(tag),
-    cipherDekHex: sodium.to_hex(cipherDek)
+    cipherDekHex: sodium.to_hex(cipherDek),
+    ...extra
   };
 }
 
-function unwrapDekBytes(wrapped: WrappedKey, kek: Uint8Array, context: string): Uint8Array {
+function unwrapDekBytes(wrapped: WrappedKey, kek: Uint8Array, adStr: string): Uint8Array {
   const nonce = sodium.from_hex(wrapped.nonceHex);
   const cipherDek = sodium.from_hex(wrapped.cipherDekHex);
   const tag = sodium.from_hex(wrapped.tagHex);
-  const ad = sodium.from_string(context);
+  const ad = sodium.from_string(adStr);
   const combined = new Uint8Array(cipherDek.length + tag.length);
   combined.set(cipherDek, 0);
   combined.set(tag, cipherDek.length);
@@ -167,6 +181,51 @@ function openPayloadWithKey(payload: EncryptedPayload, key: Uint8Array, fallback
   return sodium.to_string(decryptedBytes);
 }
 
+function sealCloudPayloadWithKey(
+  plaintext: string,
+  key: Uint8Array,
+  adStr: string
+): { ciphertext: string; nonce: string } {
+  const plaintextBytes = sodium.from_string(plaintext);
+  const nonce = sodium.randombytes_buf(24);
+  const adBytes = sodium.from_string(adStr);
+
+  const cipherAndTag = sodium.crypto_aead_xchacha20poly1305_ietf_encrypt(
+    plaintextBytes,
+    adBytes,
+    null,
+    nonce,
+    key
+  );
+  const ciphertext = sodium.to_hex(cipherAndTag);
+  if (new TextEncoder().encode(ciphertext).byteLength > MAX_CLOUD_CIPHERTEXT_BYTES) {
+    throw new Error('CLOUD_PAYLOAD_TOO_LARGE: Vault payload exceeds the 5 MB cloud limit.');
+  }
+  return {
+    ciphertext,
+    nonce: sodium.to_hex(nonce)
+  };
+}
+
+function openCloudPayloadWithKey(
+  ciphertextHex: string,
+  nonceHex: string,
+  key: Uint8Array,
+  adStr: string
+): string {
+  const combined = sodium.from_hex(ciphertextHex);
+  const nonce = sodium.from_hex(nonceHex);
+  const ad = sodium.from_string(adStr);
+  const decryptedBytes = sodium.crypto_aead_xchacha20poly1305_ietf_decrypt(
+    null,
+    combined,
+    ad,
+    nonce,
+    key
+  );
+  return sodium.to_string(decryptedBytes);
+}
+
 function derivePasswordKek(password: string, saltHex: string, params: KdfParams): Uint8Array {
   const salt = sodium.from_hex(saltHex);
   return sodium.crypto_pwhash(
@@ -179,7 +238,7 @@ function derivePasswordKek(password: string, saltHex: string, params: KdfParams)
   );
 }
 
-function deriveRecoveryKek(recoveryKeyHex: string): Uint8Array {
+function deriveLegacyRecoveryKek(recoveryKeyHex: string): Uint8Array {
   const clean = recoveryKeyHex.replace(/[- ]/g, '').trim().toLowerCase();
   const inputBytes = sodium.from_string(`VF_RECOVERY_KEY_DERIVATION:${clean}`);
   try {
@@ -189,21 +248,27 @@ function deriveRecoveryKek(recoveryKeyHex: string): Uint8Array {
   }
 }
 
+function deriveV3RecoveryKek(
+  recoveryKeyHex: string,
+  recoverySaltHex: string,
+  recoveryKdfParams: KdfParams
+): Uint8Array {
+  const clean = recoveryKeyHex.replace(/[- ]/g, '').trim().toLowerCase();
+  return derivePasswordKek(clean, recoverySaltHex, recoveryKdfParams);
+}
+
 function normalizeRecord(raw: any, fallbackVaultId: string): DecryptedRecord {
   const fav = Boolean(raw.isFavorite ?? raw.favorite ?? false);
-  const base: any = {
+  return {
     ...raw,
     vaultId: raw.vaultId || fallbackVaultId,
     isFavorite: fav,
     favorite: fav,
     isDeleted: Boolean(raw.isDeleted ?? false),
+    version: typeof raw.version === 'number' ? raw.version : 1,
     tags: Array.isArray(raw.tags) ? raw.tags : [],
     category: typeof raw.category === 'string' ? raw.category : ''
-  };
-  if (base.type === 'login' && base.passwordUpdatedAt === undefined) {
-    // Keep passwordUpdatedAt undefined on read or backfill gracefully during analysis/edits
-  }
-  return base as DecryptedRecord;
+  } as DecryptedRecord;
 }
 
 function decryptRowsWithDek(
@@ -236,6 +301,144 @@ function decryptRowsWithDek(
   return { records, categories, failedRecordIds };
 }
 
+function unwrapPrimaryWithMigrationCheck(params: {
+  password: string;
+  vaultId: string;
+  userId?: string;
+  saltHex: string;
+  kdfParams: KdfParams;
+  wrapped: WrappedKey;
+  envelopeVersion: number;
+  isFromServer?: boolean;
+}): {
+  dek: Uint8Array;
+  kek: Uint8Array;
+  usedLegacyAad: boolean;
+  usedLocalUidFallback: boolean;
+} {
+  const allowLegacy =
+    !params.isFromServer &&
+    params.wrapped.aadFormat !== 'v3' &&
+    params.envelopeVersion === 1;
+
+  const validatedKdf = validateArgon2Floor(params.kdfParams, params.saltHex, {
+    allowLegacy16MiB: allowLegacy
+  });
+
+  const kek = derivePasswordKek(params.password, params.saltHex, validatedKdf);
+
+  const primaryAad = buildPrimaryDekAad(
+    params.userId || 'local',
+    params.vaultId,
+    params.envelopeVersion,
+    params.saltHex,
+    validatedKdf
+  );
+
+  try {
+    const dek = unwrapDekBytes(params.wrapped, kek, primaryAad);
+    return { dek, kek, usedLegacyAad: false, usedLocalUidFallback: false };
+  } catch {
+    // Try 'local' uid fallback if vault was created offline before user signed in
+    if (params.userId && params.wrapped.aadFormat === 'v3') {
+      const localAad = buildPrimaryDekAad(
+        'local',
+        params.vaultId,
+        params.envelopeVersion,
+        params.saltHex,
+        validatedKdf
+      );
+      try {
+        const dek = unwrapDekBytes(params.wrapped, kek, localAad);
+        return { dek, kek, usedLegacyAad: false, usedLocalUidFallback: true };
+      } catch {
+        // Continue to legacy check if permitted
+      }
+    }
+
+    if (allowLegacy) {
+      try {
+        const dek = unwrapDekBytes(params.wrapped, kek, LEGACY_DEK_ENVELOPE_AD);
+        return { dek, kek, usedLegacyAad: true, usedLocalUidFallback: false };
+      } catch {
+        // Fall through
+      }
+    }
+
+    sodium.memzero(kek);
+    throw new Error('Authentication failed: Invalid master password or tampered key envelope.');
+  }
+}
+
+function unwrapRecoveryWithMigrationCheck(params: {
+  recoveryKeyHex: string;
+  vaultId: string;
+  userId?: string;
+  wrapped: WrappedKey;
+  recoveryVersion: number;
+  isFromServer?: boolean;
+}): {
+  dek: Uint8Array;
+  usedLegacyAad: boolean;
+  usedLocalUidFallback: boolean;
+} {
+  const hasV3RecoveryParams =
+    params.wrapped.aadFormat === 'v3' ||
+    Boolean(params.wrapped.recoverySaltHex && params.wrapped.recoveryKdfParams);
+
+  if (hasV3RecoveryParams) {
+    const recKdf = validateArgon2Floor(
+      params.wrapped.recoveryKdfParams,
+      params.wrapped.recoverySaltHex,
+      { allowLegacy16MiB: false }
+    );
+    const recSalt = params.wrapped.recoverySaltHex!;
+    const recKek = deriveV3RecoveryKek(params.recoveryKeyHex, recSalt, recKdf);
+
+    try {
+      const v3Aad = buildRecoveryDekAad(
+        params.userId || 'local',
+        params.vaultId,
+        params.recoveryVersion,
+        recSalt,
+        recKdf
+      );
+      try {
+        const dek = unwrapDekBytes(params.wrapped, recKek, v3Aad);
+        return { dek, usedLegacyAad: false, usedLocalUidFallback: false };
+      } catch {
+        if (params.userId) {
+          const localAad = buildRecoveryDekAad(
+            'local',
+            params.vaultId,
+            params.recoveryVersion,
+            recSalt,
+            recKdf
+          );
+          const dek = unwrapDekBytes(params.wrapped, recKek, localAad);
+          return { dek, usedLegacyAad: false, usedLocalUidFallback: true };
+        }
+        throw new Error('Invalid recovery key');
+      }
+    } finally {
+      sodium.memzero(recKek);
+    }
+  }
+
+  // Legacy Phase 2 recovery envelope (BLAKE2b + VAULTFORGE_RECOVERY_ENVELOPE_V1)
+  if (params.isFromServer) {
+    throw new Error('KDF_FLOOR_VIOLATION: Cloud recovery envelope lacks Argon2id recovery parameters.');
+  }
+
+  const legacyKek = deriveLegacyRecoveryKek(params.recoveryKeyHex);
+  try {
+    const dek = unwrapDekBytes(params.wrapped, legacyKek, LEGACY_RECOVERY_ENVELOPE_AD);
+    return { dek, usedLegacyAad: true, usedLocalUidFallback: false };
+  } finally {
+    sodium.memzero(legacyKek);
+  }
+}
+
 function randomRecordId(): string {
   return `rec_${sodium.to_hex(sodium.randombytes_buf(12))}`;
 }
@@ -262,7 +465,7 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
           testPwd,
           testSalt,
           2,
-          19 * 1024 * 1024,
+          HARD_FLOOR_MEMLIMIT,
           sodium.crypto_pwhash_ALG_ARGON2ID13
         );
         sodium.memzero(bench);
@@ -292,8 +495,9 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
 
       case 'CREATE_VAULT': {
         const kdfParams = enforceOwaspKdfParams(req.customKdfParams);
-        const saltBytes = sodium.randombytes_buf(16);
-        const saltHex = sodium.to_hex(saltBytes);
+        const recoveryKdfParams = enforceOwaspKdfParams(req.customKdfParams);
+        const saltHex = sodium.to_hex(sodium.randombytes_buf(16));
+        const recoverySaltHex = sodium.to_hex(sodium.randombytes_buf(16));
 
         const dek = sodium.randombytes_buf(32);
         let kek: Uint8Array | null = null;
@@ -301,13 +505,26 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
         let recoveryKek: Uint8Array | null = null;
 
         try {
+          const uid = req.userId || 'local';
           kek = derivePasswordKek(req.password, saltHex, kdfParams);
-          const primaryWrappedDek = wrapDekBytes(dek, kek, DEK_ENVELOPE_AD);
+          const primaryAad = buildPrimaryDekAad(uid, req.vaultId, 1, saltHex, kdfParams);
+          const primaryWrappedDek = wrapDekBytes(dek, kek, primaryAad, { aadFormat: 'v3' });
 
           recoveryBytes = sodium.randombytes_buf(32);
           const recoveryKeyHex = sodium.to_hex(recoveryBytes);
-          recoveryKek = deriveRecoveryKek(recoveryKeyHex);
-          const recoveryWrappedDek = wrapDekBytes(dek, recoveryKek, RECOVERY_ENVELOPE_AD);
+          recoveryKek = deriveV3RecoveryKek(recoveryKeyHex, recoverySaltHex, recoveryKdfParams);
+          const recoveryAad = buildRecoveryDekAad(
+            uid,
+            req.vaultId,
+            1,
+            recoverySaltHex,
+            recoveryKdfParams
+          );
+          const recoveryWrappedDek = wrapDekBytes(dek, recoveryKek, recoveryAad, {
+            aadFormat: 'v3',
+            recoverySaltHex,
+            recoveryKdfParams
+          });
 
           wipeSession();
           activeSession = { vaultId: req.vaultId, saltHex, dek };
@@ -320,7 +537,9 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
               kdfParams,
               primaryWrappedDek,
               recoveryWrappedDek,
-              recoveryKeyHex
+              recoveryKeyHex,
+              envelopeVersion: 1,
+              recoveryVersion: 1
             }
           };
         } catch (err) {
@@ -335,15 +554,86 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
 
       case 'UNLOCK_WITH_PASSWORD': {
         let kek: Uint8Array | null = null;
+        let newKek: Uint8Array | null = null;
         let dek: Uint8Array | null = null;
+        const currentEnvVer = req.envelopeVersion ?? 1;
+
         try {
-          kek = derivePasswordKek(req.password, req.saltHex, req.kdfParams);
-          dek = unwrapDekBytes(req.primaryWrappedDek, kek, DEK_ENVELOPE_AD);
+          const unwrapped = unwrapPrimaryWithMigrationCheck({
+            password: req.password,
+            vaultId: req.vaultId,
+            userId: req.userId,
+            saltHex: req.saltHex,
+            kdfParams: req.kdfParams,
+            wrapped: req.primaryWrappedDek,
+            envelopeVersion: currentEnvVer,
+            isFromServer: req.isFromServer
+          });
+          dek = unwrapped.dek;
+          kek = unwrapped.kek;
+
+          let effectiveSaltHex = req.saltHex;
+          let migratedPrimary: UnlockWorkerResult['migratedPrimary'] = undefined;
+
+          // Migrate ONLY primaryWrappedDek (never touch recoveryWrappedDek or recoveryVersion)
+          if (unwrapped.usedLegacyAad || (unwrapped.usedLocalUidFallback && req.userId)) {
+            const nextEnvVer = currentEnvVer + 1;
+            const nextSaltHex = sodium.to_hex(sodium.randombytes_buf(16));
+            const nextKdfParams = enforceOwaspKdfParams(req.kdfParams);
+            newKek = derivePasswordKek(req.password, nextSaltHex, nextKdfParams);
+            const nextAad = buildPrimaryDekAad(
+              req.userId || 'local',
+              req.vaultId,
+              nextEnvVer,
+              nextSaltHex,
+              nextKdfParams
+            );
+            const nextPrimaryWrappedDek = wrapDekBytes(dek, newKek, nextAad, {
+              aadFormat: 'v3'
+            });
+            effectiveSaltHex = nextSaltHex;
+            migratedPrimary = {
+              saltHex: nextSaltHex,
+              kdfParams: nextKdfParams,
+              primaryWrappedDek: nextPrimaryWrappedDek,
+              envelopeVersion: nextEnvVer
+            };
+          }
 
           wipeSession();
-          activeSession = { vaultId: req.vaultId, saltHex: req.saltHex, dek };
+          activeSession = { vaultId: req.vaultId, saltHex: effectiveSaltHex, dek };
 
           const result = decryptRowsWithDek(req.rows, dek, req.vaultId);
+
+          if (req.cloudPayload && req.userId) {
+            const payloadAd = buildCloudPayloadAad(
+              req.userId,
+              req.vaultId,
+              req.cloudPayload.revision,
+              req.cloudPayload.envelopeVersion,
+              req.cloudPayload.schemaVersion
+            );
+            const plainStr = openCloudPayloadWithKey(
+              req.cloudPayload.ciphertext,
+              req.cloudPayload.nonce,
+              dek,
+              payloadAd
+            );
+            const parsedCloud = JSON.parse(plainStr);
+            result.cloudVaultData = {
+              vaultName: parsedCloud.vaultName || 'Cloud Vault',
+              vaultColor: parsedCloud.vaultColor || '#2F6BFF',
+              records: Array.isArray(parsedCloud.records)
+                ? parsedCloud.records.map((r: any) => normalizeRecord(r, req.vaultId))
+                : [],
+              categories: Array.isArray(parsedCloud.categories) ? parsedCloud.categories : []
+            };
+          }
+
+          if (migratedPrimary) {
+            result.migratedPrimary = migratedPrimary;
+          }
+
           return { id: req.id, success: true, data: result };
         } catch (err: any) {
           if (dek && (!activeSession || activeSession.dek !== dek)) {
@@ -352,36 +642,108 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
           return {
             id: req.id,
             success: false,
-            error: 'Authentication failed: Invalid master password or corrupted envelope.'
+            error: err?.message?.startsWith('KDF_FLOOR_VIOLATION')
+              ? err.message
+              : 'Authentication failed: Invalid master password or corrupted envelope.'
           };
         } finally {
           if (kek) sodium.memzero(kek);
+          if (newKek) sodium.memzero(newKek);
         }
       }
 
       case 'UNLOCK_WITH_RECOVERY': {
-        let recoveryKek: Uint8Array | null = null;
         let dek: Uint8Array | null = null;
+        let newRecKek: Uint8Array | null = null;
+        const currentRecVer = req.recoveryVersion ?? 1;
+
         try {
-          recoveryKek = deriveRecoveryKek(req.recoveryKeyHex);
-          dek = unwrapDekBytes(req.recoveryWrappedDek, recoveryKek, RECOVERY_ENVELOPE_AD);
+          const unwrapped = unwrapRecoveryWithMigrationCheck({
+            recoveryKeyHex: req.recoveryKeyHex,
+            vaultId: req.vaultId,
+            userId: req.userId,
+            wrapped: req.recoveryWrappedDek,
+            recoveryVersion: currentRecVer,
+            isFromServer: req.isFromServer
+          });
+          dek = unwrapped.dek;
+
+          let migratedRecovery: UnlockWorkerResult['migratedRecovery'] = undefined;
+          // Migrate ONLY recoveryWrappedDek (never touch primaryWrappedDek or envelopeVersion)
+          if (unwrapped.usedLegacyAad || (unwrapped.usedLocalUidFallback && req.userId)) {
+            const nextRecVer = currentRecVer + 1;
+            const recSaltHex = sodium.to_hex(sodium.randombytes_buf(16));
+            const recKdfParams = enforceOwaspKdfParams({
+              opslimit: HARD_FLOOR_OPSLIMIT,
+              memlimit: HARD_FLOOR_MEMLIMIT
+            });
+            newRecKek = deriveV3RecoveryKek(req.recoveryKeyHex, recSaltHex, recKdfParams);
+            const recAad = buildRecoveryDekAad(
+              req.userId || 'local',
+              req.vaultId,
+              nextRecVer,
+              recSaltHex,
+              recKdfParams
+            );
+            const nextRecWrapped = wrapDekBytes(dek, newRecKek, recAad, {
+              aadFormat: 'v3',
+              recoverySaltHex: recSaltHex,
+              recoveryKdfParams: recKdfParams
+            });
+            migratedRecovery = {
+              recoveryWrappedDek: nextRecWrapped,
+              recoveryVersion: nextRecVer
+            };
+          }
 
           wipeSession();
           activeSession = { vaultId: req.vaultId, saltHex: req.saltHex, dek };
 
           const result = decryptRowsWithDek(req.rows, dek, req.vaultId);
+
+          if (req.cloudPayload && req.userId) {
+            const payloadAd = buildCloudPayloadAad(
+              req.userId,
+              req.vaultId,
+              req.cloudPayload.revision,
+              req.cloudPayload.envelopeVersion,
+              req.cloudPayload.schemaVersion
+            );
+            const plainStr = openCloudPayloadWithKey(
+              req.cloudPayload.ciphertext,
+              req.cloudPayload.nonce,
+              dek,
+              payloadAd
+            );
+            const parsedCloud = JSON.parse(plainStr);
+            result.cloudVaultData = {
+              vaultName: parsedCloud.vaultName || 'Cloud Vault',
+              vaultColor: parsedCloud.vaultColor || '#2F6BFF',
+              records: Array.isArray(parsedCloud.records)
+                ? parsedCloud.records.map((r: any) => normalizeRecord(r, req.vaultId))
+                : [],
+              categories: Array.isArray(parsedCloud.categories) ? parsedCloud.categories : []
+            };
+          }
+
+          if (migratedRecovery) {
+            result.migratedRecovery = migratedRecovery;
+          }
+
           return { id: req.id, success: true, data: result };
-        } catch {
+        } catch (err: any) {
           if (dek && (!activeSession || activeSession.dek !== dek)) {
             sodium.memzero(dek);
           }
           return {
             id: req.id,
             success: false,
-            error: 'Invalid emergency recovery key.'
+            error: err?.message?.startsWith('KDF_FLOOR_VIOLATION')
+              ? err.message
+              : 'Invalid emergency recovery key.'
           };
         } finally {
-          if (recoveryKek) sodium.memzero(recoveryKek);
+          if (newRecKek) sodium.memzero(newRecKek);
         }
       }
 
@@ -403,15 +765,22 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
         let currentKek: Uint8Array | null = null;
         let verifiedDek: Uint8Array | null = null;
         let newKek: Uint8Array | null = null;
+        const currentEnvVer = req.currentEnvelopeVersion ?? 1;
 
         try {
-          currentKek = derivePasswordKek(
-            req.currentPassword,
-            req.currentSaltHex,
-            req.currentKdfParams
-          );
           try {
-            verifiedDek = unwrapDekBytes(req.currentPrimaryWrappedDek, currentKek, DEK_ENVELOPE_AD);
+            const verified = unwrapPrimaryWithMigrationCheck({
+              password: req.currentPassword,
+              vaultId: req.vaultId,
+              userId: req.userId,
+              saltHex: req.currentSaltHex,
+              kdfParams: req.currentKdfParams,
+              wrapped: req.currentPrimaryWrappedDek,
+              envelopeVersion: currentEnvVer,
+              isFromServer: false
+            });
+            currentKek = verified.kek;
+            verifiedDek = verified.dek;
           } catch {
             return {
               id: req.id,
@@ -421,11 +790,23 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
           }
 
           const newSaltHex = sodium.to_hex(sodium.randombytes_buf(16));
-          const newKdfParams = enforceOwaspKdfParams(
-            req.newKdfParams || req.currentKdfParams
+          const newKdfParams = enforceOwaspKdfParams(req.newKdfParams || req.currentKdfParams);
+          const newEnvelopeVersion = Math.max(
+            currentEnvVer + 1,
+            req.minEnvelopeVersion ?? 1
           );
           newKek = derivePasswordKek(req.newPassword, newSaltHex, newKdfParams);
-          const newPrimaryWrappedDek = wrapDekBytes(session.dek, newKek, DEK_ENVELOPE_AD);
+          const newAad = buildPrimaryDekAad(
+            req.userId || 'local',
+            req.vaultId,
+            newEnvelopeVersion,
+            newSaltHex,
+            newKdfParams
+          );
+          // Re-wrap primaryWrappedDek ONLY (never touch recoveryWrappedDek or recoveryVersion)
+          const newPrimaryWrappedDek = wrapDekBytes(session.dek, newKek, newAad, {
+            aadFormat: 'v3'
+          });
 
           return {
             id: req.id,
@@ -433,7 +814,8 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
             data: {
               newSaltHex,
               newKdfParams,
-              newPrimaryWrappedDek
+              newPrimaryWrappedDek,
+              newEnvelopeVersion
             }
           };
         } finally {
@@ -447,6 +829,251 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
         const session = requireActiveSession(req.vaultId, req.expectedSaltHex);
         session.saltHex = req.newSaltHex;
         return { id: req.id, success: true, data: { ok: true } };
+      }
+
+      case 'ROTATE_RECOVERY_ENVELOPE': {
+        const session = requireActiveSession(req.vaultId, req.saltHex);
+        const recSaltHex = sodium.to_hex(sodium.randombytes_buf(16));
+        const recKdfParams = enforceOwaspKdfParams(req.customKdfParams);
+        const recBytes = sodium.randombytes_buf(32);
+        const recoveryKeyHex = sodium.to_hex(recBytes);
+        let recKek: Uint8Array | null = null;
+        try {
+          recKek = deriveV3RecoveryKek(recoveryKeyHex, recSaltHex, recKdfParams);
+          const recAad = buildRecoveryDekAad(
+            req.userId,
+            req.vaultId,
+            req.targetRecoveryVersion,
+            recSaltHex,
+            recKdfParams
+          );
+          const recoveryWrappedDek = wrapDekBytes(session.dek, recKek, recAad, {
+            aadFormat: 'v3',
+            recoverySaltHex: recSaltHex,
+            recoveryKdfParams: recKdfParams
+          });
+          return {
+            id: req.id,
+            success: true,
+            data: {
+              recoveryWrappedDek,
+              recoveryKeyHex,
+              recoveryVersion: req.targetRecoveryVersion
+            }
+          };
+        } finally {
+          sodium.memzero(recBytes);
+          if (recKek) sodium.memzero(recKek);
+        }
+      }
+
+      case 'SEAL_CLOUD_PAYLOAD': {
+        const session = requireActiveSession(req.vaultId, req.saltHex);
+        const adStr = buildCloudPayloadAad(
+          req.userId,
+          req.vaultId,
+          req.targetRevision,
+          req.envelopeVersion,
+          req.schemaVersion
+        );
+        const sealed = sealCloudPayloadWithKey(req.plaintext, session.dek, adStr);
+        return { id: req.id, success: true, data: sealed };
+      }
+
+      case 'OPEN_CLOUD_PAYLOAD': {
+        const session = requireActiveSession(req.vaultId, req.saltHex);
+        const adStr = buildCloudPayloadAad(
+          req.userId,
+          req.vaultId,
+          req.revision,
+          req.envelopeVersion,
+          req.schemaVersion
+        );
+        const plaintext = openCloudPayloadWithKey(req.ciphertext, req.nonce, session.dek, adStr);
+        return { id: req.id, success: true, data: { plaintext } };
+      }
+
+      case 'MERGE_CLOUD_WITH_LOCAL': {
+        const localSession = requireActiveSession(req.localVaultId, req.localSaltHex);
+        const cloud = req.cloudRow;
+
+        // Hard Argon2id floor check BEFORE running KDF on cloud row
+        validateArgon2Floor(cloud.kdf_params, cloud.salt_hex, { allowLegacy16MiB: false });
+
+        let cloudKek: Uint8Array | null = null;
+        let cloudDek: Uint8Array | null = null;
+
+        try {
+          if (req.cloudPassword && req.cloudPassword.length > 0) {
+            const unwrapped = unwrapPrimaryWithMigrationCheck({
+              password: req.cloudPassword,
+              vaultId: cloud.vault_id,
+              userId: req.userId,
+              saltHex: cloud.salt_hex,
+              kdfParams: cloud.kdf_params,
+              wrapped: cloud.primary_wrapped_dek,
+              envelopeVersion: cloud.envelope_version,
+              isFromServer: true
+            });
+            cloudKek = unwrapped.kek;
+            cloudDek = unwrapped.dek;
+          } else if (req.cloudRecoveryKeyHex && req.cloudRecoveryKeyHex.trim().length > 0) {
+            if (!cloud.recovery_wrapped_dek) {
+              throw new Error('Cloud vault has no recovery envelope.');
+            }
+            const unwrapped = unwrapRecoveryWithMigrationCheck({
+              recoveryKeyHex: req.cloudRecoveryKeyHex,
+              vaultId: cloud.vault_id,
+              userId: req.userId,
+              wrapped: cloud.recovery_wrapped_dek,
+              recoveryVersion: cloud.recovery_version,
+              isFromServer: true
+            });
+            cloudDek = unwrapped.dek;
+          } else {
+            throw new Error('Provide the Cloud Vault Master Password or Recovery Key to merge.');
+          }
+
+          // Decrypt local rows under local DEK & cloud payload under cloud DEK
+          const localDecrypted = decryptRowsWithDek(
+            req.localRows,
+            localSession.dek,
+            req.localVaultId
+          );
+          const cloudAd = buildCloudPayloadAad(
+            req.userId,
+            cloud.vault_id,
+            cloud.revision,
+            cloud.envelope_version,
+            cloud.schema_version
+          );
+          const cloudPlain = openCloudPayloadWithKey(
+            cloud.ciphertext,
+            cloud.nonce,
+            cloudDek,
+            cloudAd
+          );
+          const parsedCloud = JSON.parse(cloudPlain);
+          const cloudRecords: DecryptedRecord[] = Array.isArray(parsedCloud.records)
+            ? parsedCloud.records.map((r: any) => normalizeRecord(r, cloud.vault_id))
+            : [];
+          const cloudCategories: VaultCategory[] = Array.isArray(parsedCloud.categories)
+            ? parsedCloud.categories
+            : [];
+
+          const { merged: mergedRecords, conflictCopyCount } = mergeVaultRecords(
+            localDecrypted.records,
+            cloudRecords,
+            {
+              targetVaultId: cloud.vault_id,
+              currentDeviceId: req.deviceId,
+              generateId: randomRecordId,
+              purgeOldTombstones: true
+            }
+          );
+          const mergedCategories = mergeVaultCategories(
+            localDecrypted.categories,
+            cloudCategories
+          );
+
+          // Re-seal all merged records & categories under cloudDek!
+          const sealedLocalRows: WorkerEncryptedRow[] = [];
+          for (const rec of mergedRecords) {
+            const adStr = `VAULTFORGE_RECORD:${cloud.vault_id}:${rec.id}`;
+            const { payload, digestHex } = sealPlaintextWithKey(
+              JSON.stringify(rec),
+              cloudDek,
+              adStr
+            );
+            sealedLocalRows.push({
+              id: rec.id,
+              vaultId: cloud.vault_id,
+              type: rec.type,
+              encryptedPayload: payload,
+              createdAt: rec.createdAt,
+              updatedAt: rec.updatedAt,
+              isDeleted: Boolean(rec.isDeleted),
+              isFavorite: Boolean(rec.isFavorite ?? rec.favorite),
+              category: rec.category || '',
+              digestHex
+            });
+          }
+
+          let categoriesRow: WorkerEncryptedRow | null = null;
+          if (mergedCategories.length > 0) {
+            const catId = `vf_categories_${cloud.vault_id}`;
+            const now = Date.now();
+            const { payload, digestHex } = sealPlaintextWithKey(
+              JSON.stringify({
+                type: 'vault_categories',
+                categories: mergedCategories,
+                updatedAt: now
+              }),
+              cloudDek,
+              `VAULTFORGE_RECORD:${cloud.vault_id}:${catId}`
+            );
+            categoriesRow = {
+              id: catId,
+              vaultId: cloud.vault_id,
+              type: 'vault_categories',
+              encryptedPayload: payload,
+              createdAt: now,
+              updatedAt: now,
+              isDeleted: false,
+              isFavorite: false,
+              category: '',
+              digestHex
+            };
+          }
+
+          const targetRevision = cloud.revision + 1;
+          const cloudPayloadAd = buildCloudPayloadAad(
+            req.userId,
+            cloud.vault_id,
+            targetRevision,
+            cloud.envelope_version,
+            cloud.schema_version
+          );
+          const cloudSealedPayload = sealCloudPayloadWithKey(
+            JSON.stringify({
+              schemaVersion: cloud.schema_version,
+              vaultId: cloud.vault_id,
+              vaultName: parsedCloud.vaultName || 'Cloud Vault',
+              vaultColor: parsedCloud.vaultColor || '#2F6BFF',
+              records: mergedRecords,
+              categories: mergedCategories
+            }),
+            cloudDek,
+            cloudPayloadAd
+          );
+
+          // Promote worker activeSession to cloudDek and wipe old localDek
+          sodium.memzero(localSession.dek);
+          activeSession = {
+            vaultId: cloud.vault_id,
+            saltHex: cloud.salt_hex,
+            dek: cloudDek
+          };
+
+          const out: MergeCloudWorkerResult = {
+            mergedRecords,
+            mergedCategories,
+            sealedLocalRows,
+            categoriesRow,
+            cloudSealedPayload,
+            targetRevision,
+            conflictCopyCount
+          };
+
+          return { id: req.id, success: true, data: out };
+        } catch (err) {
+          if (cloudDek && (!activeSession || activeSession.dek !== cloudDek)) {
+            sodium.memzero(cloudDek);
+          }
+          throw err;
+        } finally {
+          if (cloudKek) sodium.memzero(cloudKek);
+        }
       }
 
       case 'IMPORT_BACKUP': {
@@ -463,20 +1090,33 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
 
         let backupKek: Uint8Array | null = null;
         let backupDek: Uint8Array | null = null;
+        const sourceVaultId = meta.vaultId || meta.id || pkg.encryptedRecords?.[0]?.vaultId || '';
 
         try {
           if (req.password && req.password.length > 0) {
-            backupKek = derivePasswordKek(req.password, meta.saltHex, meta.kdfParams);
-            backupDek = unwrapDekBytes(meta.primaryWrappedDek, backupKek, DEK_ENVELOPE_AD);
+            const unwrapped = unwrapPrimaryWithMigrationCheck({
+              password: req.password,
+              vaultId: sourceVaultId,
+              saltHex: meta.saltHex,
+              kdfParams: meta.kdfParams,
+              wrapped: meta.primaryWrappedDek,
+              envelopeVersion: meta.envelopeVersion ?? 1,
+              isFromServer: false
+            });
+            backupKek = unwrapped.kek;
+            backupDek = unwrapped.dek;
           } else if (req.recoveryKeyHex && req.recoveryKeyHex.trim().length > 0) {
-            backupKek = deriveRecoveryKek(req.recoveryKeyHex);
-            backupDek = unwrapDekBytes(meta.recoveryWrappedDek, backupKek, RECOVERY_ENVELOPE_AD);
+            const unwrapped = unwrapRecoveryWithMigrationCheck({
+              recoveryKeyHex: req.recoveryKeyHex,
+              vaultId: sourceVaultId,
+              wrapped: meta.recoveryWrappedDek,
+              recoveryVersion: meta.recoveryVersion ?? 1,
+              isFromServer: false
+            });
+            backupDek = unwrapped.dek;
           } else {
             throw new Error('Provide the backup Master Password or Emergency Recovery Key.');
           }
-
-          const sourceVaultId =
-            meta.vaultId || meta.id || pkg.encryptedRecords?.[0]?.vaultId || '';
 
           const decryptedItems: DecryptedRecord[] = [];
           const sealedRows: WorkerEncryptedRow[] = [];
@@ -526,7 +1166,6 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
               req.targetVaultId
             );
 
-            // Strip any stray legacy auth fields if ever embedded
             delete (cleanItem as any).pinAuth;
             delete (cleanItem as any).irisAuth;
             delete (cleanItem as any).govVerification;
@@ -554,7 +1193,6 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
             decryptedItems.push(cleanItem);
           }
 
-          // Merge categories if imported
           const categoryMap = new Map<string, VaultCategory>();
           for (const c of req.existingCategories || []) {
             categoryMap.set(c.id, c);
@@ -624,18 +1262,15 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
         const targetLength = Math.max(4, req.length);
         const chars: string[] = [];
 
-        // Guarantee inclusion of every selected character class
         for (let i = 0; i < sets.length && chars.length < targetLength; i++) {
           const s = sets[i];
           chars.push(s[sodium.randombytes_uniform(s.length)]);
         }
 
-        // Fill remaining characters uniformly
         while (chars.length < targetLength) {
           chars.push(allChars[sodium.randombytes_uniform(allChars.length)]);
         }
 
-        // CSPRNG Fisher-Yates shuffle
         for (let i = chars.length - 1; i > 0; i--) {
           const j = sodium.randombytes_uniform(i + 1);
           const tmp = chars[i];

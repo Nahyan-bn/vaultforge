@@ -15,15 +15,26 @@ import {
   Check,
   Shield,
   Key,
-  X
+  X,
+  Cloud,
+  CloudOff,
+  RefreshCw,
+  AlertTriangle
 } from 'lucide-react';
 
 interface NavbarProps {
   onNavigate: (tab: string) => void;
   currentTab: string;
+  onOpenCloudAuth?: () => void;
+  onOpenConflictModal?: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
+export const Navbar: React.FC<NavbarProps> = ({
+  onNavigate,
+  currentTab,
+  onOpenCloudAuth,
+  onOpenConflictModal
+}) => {
   const {
     activeVault,
     isUnlocked,
@@ -31,7 +42,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
     categories,
     lockVault,
     panicLock,
-    autoLockRemainingSeconds
+    autoLockRemainingSeconds,
+    cloudUser,
+    syncStatus,
+    syncError,
+    syncWithCloud
   } = useVaultStore();
   const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
 
@@ -154,6 +169,64 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate, currentTab }) => {
           )}
 
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            {cloudUser ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (syncStatus === 'conflict' || syncStatus === 'deleted_remotely') {
+                    onOpenConflictModal?.();
+                  } else if (syncStatus === 'mfa_required') {
+                    onOpenCloudAuth?.();
+                  } else if (isUnlocked) {
+                    void syncWithCloud();
+                  } else {
+                    onNavigate('unlock');
+                  }
+                }}
+                title={syncError || `Cloud sync status: ${syncStatus}`}
+                className={`hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-bold transition-colors ${
+                  syncStatus === 'synced'
+                    ? 'bg-cyber-success/10 border-cyber-success/30 text-cyber-success'
+                    : syncStatus === 'conflict' || syncStatus === 'deleted_remotely' || syncStatus === 'error'
+                    ? 'bg-cyber-danger/15 border-cyber-danger/40 text-cyber-danger'
+                    : syncStatus === 'pending' || syncStatus === 'pending, unlock to sync' || syncStatus === 'mfa_required'
+                    ? 'bg-cyber-warning/15 border-cyber-warning/40 text-cyber-warning'
+                    : 'bg-cyber-card border-cyber-border text-cyber-muted'
+                }`}
+              >
+                {syncStatus === 'conflict' || syncStatus === 'deleted_remotely' || syncStatus === 'error' ? (
+                  <AlertTriangle className="w-3 h-3" />
+                ) : syncStatus === 'pending' ? (
+                  <RefreshCw className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Cloud className="w-3 h-3" />
+                )}
+                <span>{syncStatus}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onOpenCloudAuth?.()}
+                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyber-card hover:bg-cyber-elevated border border-cyber-border text-cyber-muted hover:text-cyber-cyan text-[10px] font-mono transition-colors"
+                title="Sign in for encrypted cloud sync"
+              >
+                <CloudOff className="w-3 h-3" />
+                <span>Cloud Sync</span>
+              </button>
+            )}
+
+            {cloudUser && (
+              <button
+                type="button"
+                onClick={() => onOpenCloudAuth?.()}
+                className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyber-card hover:bg-cyber-elevated border border-cyber-border text-[10px] font-mono text-cyber-cyan max-w-[140px]"
+                title={`Cloud account: ${cloudUser.email || cloudUser.id}`}
+              >
+                <Cloud className="w-3 h-3 shrink-0" />
+                <span className="truncate">{cloudUser.email || 'Cloud Account'}</span>
+              </button>
+            )}
+
             {isUnlocked && (
               <div
                 className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyber-success/10 border border-cyber-success/30 text-cyber-success text-[10px] font-mono font-bold tracking-wider"

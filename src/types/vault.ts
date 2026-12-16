@@ -35,6 +35,10 @@ export interface BaseRecord {
   isFavorite: boolean;
   favorite?: boolean;
   isDeleted: boolean;
+  deletedAt?: number;
+  version?: number;
+  deviceId?: string;
+  isConflictCopy?: boolean;
   createdAt: number;
   updatedAt: number;
   passwordUpdatedAt?: number;

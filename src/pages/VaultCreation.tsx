@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useVaultStore } from '../store/vaultStore';
 import { cryptoBridge } from '../crypto/bridge';
 import { evaluatePasswordQuality } from '../utils/securityAnalysis';
+import { ephemeralPasswordGuard } from '../utils/passwordSeparation';
 import {
   KeyRound,
   Download,
@@ -40,10 +41,25 @@ export const VaultCreation: React.FC<VaultCreationProps> = ({ onNavigate }) => {
   const passwordQuality = evaluatePasswordQuality(masterPassword);
   const passwordsMatch = masterPassword === confirmPassword && masterPassword.length > 0;
 
+  useEffect(() => {
+    return () => {
+      ephemeralPasswordGuard.wipe();
+    };
+  }, []);
+
   const handleCreateVault = async () => {
     setIsCreating(true);
     setErrorMessage(null);
     try {
+      const reusedCloudPassword = await ephemeralPasswordGuard.matchesAndWipe(masterPassword, true);
+      if (reusedCloudPassword) {
+        setErrorMessage(
+          'Your Vault Master Password MUST be different from your Cloud Account password.'
+        );
+        setIsCreating(false);
+        return;
+      }
+
       const { recoveryKeyHex } = await createVault(
         vaultName.trim() || 'Personal Vault',
         vaultColor,
@@ -280,7 +296,7 @@ export const VaultCreation: React.FC<VaultCreationProps> = ({ onNavigate }) => {
               <div className="p-3.5 rounded-xl bg-cyber-warning/10 border border-cyber-warning/30 text-[11px] font-mono text-cyber-warning flex items-start gap-2.5">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
-                  There is NO password reset or account recovery server. Losing both your Master Password and Emergency Recovery Key means your data cannot be recovered.
+                  There is NO password reset or account recovery server. Losing both your Master Password and Emergency Recovery Key means your data cannot be recovered. Never reuse your Cloud Account password here.
                 </span>
               </div>
             </div>

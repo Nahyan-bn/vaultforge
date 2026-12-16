@@ -11,20 +11,32 @@ import {
   Shield,
   LifeBuoy,
   Clock,
-  RefreshCw
+  RefreshCw,
+  Cloud,
+  ShieldCheck,
+  Trash2
 } from 'lucide-react';
 import type { AuthMethodType } from '../types/auth';
 
 interface UnlockVaultProps {
   onNavigate: (tab: string) => void;
+  onOpenCloudAuth?: () => void;
 }
 
-export const UnlockVault: React.FC<UnlockVaultProps> = ({ onNavigate }) => {
+export const UnlockVault: React.FC<UnlockVaultProps> = ({ onNavigate, onOpenCloudAuth }) => {
   const {
     availableVaults,
     unlockVault,
     unlockWithRecoveryKey,
-    refreshVaults
+    unlockCloudVaultWithPassword,
+    unlockCloudVaultWithRecovery,
+    refreshVaults,
+    cloudUser,
+    aalState,
+    pendingCloudEnvelope,
+    accountMismatchVaultId,
+    wipeLocalAccountData,
+    signOut
   } = useVaultStore();
 
   const [selectedVaultId, setSelectedVaultId] = useState('');
@@ -39,7 +51,7 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({ onNavigate }) => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    refreshVaults();
+    void refreshVaults();
   }, [refreshVaults]);
 
   useEffect(() => {
@@ -49,6 +61,7 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({ onNavigate }) => {
   }, [availableVaults, selectedVaultId]);
 
   const selectedVault = availableVaults.find((v) => v.id === selectedVaultId);
+  const isNewDeviceCloudUnlock = availableVaults.length === 0 && Boolean(pendingCloudEnvelope);
 
   useEffect(() => {
     if (delaySeconds > 0) {
@@ -63,14 +76,17 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({ onNavigate }) => {
 
   const handlePasswordUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (delaySeconds > 0 || !selectedVaultId) return;
+    if (delaySeconds > 0 || (!selectedVaultId && !isNewDeviceCloudUnlock)) return;
 
     setIsUnlocking(true);
     setErrorMsg(null);
 
     try {
-      const success = await unlockVault(selectedVaultId, password);
+      const success = isNewDeviceCloudUnlock
+        ? await unlockCloudVaultWithPassword(password)
+        : await unlockVault(selectedVaultId, password);
       if (success) {
+        setPassword('');
         onNavigate('vault');
       } else {
         const nextAttempts = failedAttempts + 1;
@@ -78,7 +94,10 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({ onNavigate }) => {
         if (nextAttempts >= 3) {
           setDelaySeconds(Math.min(30, Math.pow(2, nextAttempts - 2)));
         }
-        setErrorMsg('Authentication failed: Master password incorrect or envelope corrupted.');
+        setErrorMsg(
+          useVaultStore.getState().errorMessage ||
+            'Authentication failed: Master password incorrect or envelope corrupted.'
+        );
       }
     } catch (err: any) {
       setErrorMsg(err?.message || 'Authentication error');
@@ -89,17 +108,23 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({ onNavigate }) => {
 
   const handleRecoveryUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedVaultId) return;
+    if (!selectedVaultId && !isNewDeviceCloudUnlock) return;
     setIsUnlocking(true);
     setErrorMsg(null);
 
     try {
       const cleanRecoveryKey = recoveryKeyInput.replace(/[- ]/g, '').toLowerCase();
-      const success = await unlockWithRecoveryKey(selectedVaultId, cleanRecoveryKey);
+      const success = isNewDeviceCloudUnlock
+        ? await unlockCloudVaultWithRecovery(cleanRecoveryKey)
+        : await unlockWithRecoveryKey(selectedVaultId, cleanRecoveryKey);
       if (success) {
+        setRecoveryKeyInput('');
         onNavigate('vault');
       } else {
-        setErrorMsg('Invalid recovery key. Cryptographic authentication failed.');
+        setErrorMsg(
+          useVaultStore.getState().errorMessage ||
+            'Invalid recovery key. Cryptographic authentication failed.'
+        );
       }
     } catch (err: any) {
       setErrorMsg(err?.message || 'Recovery key error');
@@ -109,19 +134,87 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({ onNavigate }) => {
   };
 
   return (
-    <div className="max-w-md mx-auto py-8 font-mono">
-      <div className="text-center mb-6">
+    <div className="max-w-md mx-auto py-8 font-mono space-y-4">
+      <div className="text-center mb-4">
         <VaultForgeLogo size="lg" className="justify-center mb-3" />
         <h2 className="text-2xl font-display font-bold text-white tracking-tight">
           Unlock Encrypted Vault
         </h2>
         <p className="text-xs text-cyber-muted mt-1">
-          Unlock with your Master Password or Emergency Recovery Key
+          Step 2 · Local zero-knowledge decryption inside the Web Worker
         </p>
       </div>
 
+      {/* Step 1: Cloud Identity / Two-Step Status */}
+      <div className="p-3.5 rounded-xl bg-cyber-card border border-cyber-border flex items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Cloud className={`w-4 h-4 shrink-0 ${cloudUser ? 'text-cyber-cyan' : 'text-cyber-muted'}`} />
+          <div className="min-w-0">
+            <p className="text-[10px] text-cyber-muted uppercase">Step 1 · Cloud Account</p>
+            <p className="text-white font-bold truncate">
+              {cloudUser ? cloudUser.email || cloudUser.id : 'Offline Mode (No Cloud Account)'}
+            </p>
+          </div>
+        </div>
+        {onOpenCloudAuth && (
+          <button
+            type="button"
+            onClick={onOpenCloudAuth}
+            className="px-3 py-1.5 rounded-lg bg-cyber-bg hover:bg-cyber-elevated border border-cyber-border text-cyber-cyan text-[11px] font-bold shrink-0"
+          >
+            {cloudUser ? 'Account' : 'Sign In'}
+          </button>
+        )}
+      </div>
+
+      {cloudUser && aalState.needsAal2 && (
+        <div className="p-3.5 rounded-xl bg-cyber-warning/10 border border-cyber-warning/40 text-cyber-warning text-xs flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span>TOTP 2FA verification required for cloud sync.</span>
+          </div>
+          {onOpenCloudAuth && (
+            <button
+              type="button"
+              onClick={onOpenCloudAuth}
+              className="px-3 py-1 rounded-lg bg-cyber-warning text-black font-bold text-[11px] shrink-0"
+            >
+              Verify 2FA
+            </button>
+          )}
+        </div>
+      )}
+
+      {accountMismatchVaultId && (
+        <div className="p-4 rounded-xl bg-cyber-danger/10 border border-cyber-danger/40 text-cyber-danger text-xs space-y-3">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>
+              <strong>Account Isolation Guard:</strong> This device holds a local vault owned by a different cloud user. Vaults are never mixed across accounts.
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void wipeLocalAccountData(accountMismatchVaultId)}
+              className="px-3 py-1.5 rounded-lg bg-cyber-danger text-white font-bold text-[11px] flex items-center gap-1"
+            >
+              <Trash2 className="w-3 h-3" />
+              <span>Wipe Other Account Cache</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="px-3 py-1.5 rounded-lg bg-cyber-card border border-cyber-border text-white text-[11px]"
+            >
+              Sign Out
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="p-6 sm:p-7 rounded-2xl bg-cyber-card border border-cyber-border shadow-cyber relative space-y-5">
-        {availableVaults.length === 0 ? (
+        {availableVaults.length === 0 && !isNewDeviceCloudUnlock ? (
           <div className="text-center space-y-4 py-4">
             <p className="text-xs text-cyber-muted">
               No vaults exist on this device yet. Create a new vault to get started.
@@ -148,6 +241,13 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({ onNavigate }) => {
               <div className="flex items-center gap-2 p-2.5 rounded-lg bg-cyber-danger/15 border border-cyber-danger/40 text-cyber-danger text-xs font-mono">
                 <Clock className="w-4 h-4 shrink-0 animate-spin" />
                 <span>Throttling active: wait {delaySeconds}s before retrying</span>
+              </div>
+            )}
+
+            {isNewDeviceCloudUnlock && pendingCloudEnvelope && (
+              <div className="p-3 rounded-xl bg-cyber-primary/10 border border-cyber-primary/30 text-[11px] flex items-center justify-between">
+                <span className="text-cyber-cyan font-bold">Cloud Vault Ready (Rev {pendingCloudEnvelope.revision})</span>
+                <span className="text-cyber-muted">{pendingCloudEnvelope.vault_id.slice(0, 12)}...</span>
               </div>
             )}
 

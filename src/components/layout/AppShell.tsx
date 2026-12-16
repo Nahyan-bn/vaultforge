@@ -8,9 +8,17 @@ interface AppShellProps {
   children: React.ReactNode;
   currentTab: string;
   onNavigate: (tab: string) => void;
+  onOpenCloudAuth?: () => void;
+  onOpenConflictModal?: () => void;
 }
 
-export const AppShell: React.FC<AppShellProps> = ({ children, currentTab, onNavigate }) => {
+export const AppShell: React.FC<AppShellProps> = ({
+  children,
+  currentTab,
+  onNavigate,
+  onOpenCloudAuth,
+  onOpenConflictModal
+}) => {
   const { isUnlocked, panicLock, updateActivity, refreshVaults, preferences } = useVaultStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showPanicBanner, setShowPanicBanner] = useState(false);
@@ -97,7 +105,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children, currentTab, onNavi
       className="min-h-screen bg-cyber-bg text-cyber-text flex flex-col font-sans selection:bg-cyber-primary/30 selection:text-cyber-cyan"
     >
       <div className="h-0.5 w-full" style={{ backgroundColor: accentColor, opacity: 0.7 }} />
-      <Navbar onNavigate={onNavigate} currentTab={currentTab} />
+      <Navbar
+        onNavigate={onNavigate}
+        currentTab={currentTab}
+        onOpenCloudAuth={onOpenCloudAuth}
+        onOpenConflictModal={onOpenConflictModal}
+      />
 
       {showPanicBanner && (
         <div className="fixed top-20 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-xl bg-cyber-danger/90 border border-cyber-danger text-white shadow-2xl backdrop-blur-lg">
