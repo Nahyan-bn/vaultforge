@@ -99,7 +99,7 @@ describe('VAULTFORGE — End-to-End Crypto, Compatibility & Concurrency Suite', 
     const importRes = await useVaultStore.getState().importBackup(exported, {
       password: 'SuperStrongMaster!2026'
     });
-    expect(importRes.importedCount).toBe(1);
+    expect(importRes).toEqual({ imported: 1, skipped: 0, invalid: 0 });
     expect(useVaultStore.getState().records).toHaveLength(1);
     expect((useVaultStore.getState().records[0] as LoginCredential).customFields?.[0].value).toBe('ten_9921');
   });
@@ -148,16 +148,16 @@ describe('VAULTFORGE — End-to-End Crypto, Compatibility & Concurrency Suite', 
       .importBackup(compatFixture.backupV1 as unknown as BackupPackage, {
         recoveryKeyHex: compatFixture.credentials.recoveryKeyHex
       });
-    expect(importRes.importedCount).toBe(3);
+    expect(importRes).toEqual({ imported: 3, skipped: 0, invalid: 0 });
 
-    // Duplicate import keeps items separate with new IDs under freshVaultId
+    // Re-importing identical items deduplicates cleanly (skips existing without overwriting)
     const importAgain = await useVaultStore
       .getState()
       .importBackup(compatFixture.backupV1 as unknown as BackupPackage, {
         password: compatFixture.credentials.masterPassword
       });
-    expect(importAgain.importedCount).toBe(3);
-    expect(useVaultStore.getState().records).toHaveLength(6);
+    expect(importAgain).toEqual({ imported: 0, skipped: 3, invalid: 0 });
+    expect(useVaultStore.getState().records).toHaveLength(3);
     expect(useVaultStore.getState().records.every((r) => r.vaultId === freshVaultId)).toBe(true);
 
     // Empty v1.0 backup (no vaultMeta.vaultId, 0 records) imports cleanly
@@ -166,7 +166,7 @@ describe('VAULTFORGE — End-to-End Crypto, Compatibility & Concurrency Suite', 
       .importBackup(compatFixture.emptyBackupV1 as unknown as BackupPackage, {
         password: compatFixture.credentials.masterPassword
       });
-    expect(emptyImport.importedCount).toBe(0);
+    expect(emptyImport).toEqual({ imported: 0, skipped: 0, invalid: 0 });
   });
 
   it('3. Legacy passwordUpdatedAt preservation on non-password edits vs password change', { timeout: 20000 }, async () => {
@@ -436,7 +436,7 @@ describe('VAULTFORGE — End-to-End Crypto, Compatibility & Concurrency Suite', 
     const importRes = await useVaultStore.getState().importBackup(exported, {
       password: 'CatPassword!2026'
     });
-    expect(importRes.importedCount).toBe(1);
+    expect(importRes).toEqual({ imported: 1, skipped: 0, invalid: 0 });
     expect(useVaultStore.getState().categories).toHaveLength(1);
     expect(useVaultStore.getState().categories[0].name).toBe('Production Infra');
   });

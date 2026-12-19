@@ -504,6 +504,72 @@ class StorageManager {
     });
   }
 
+  private async executeSaveRecordsTx(
+    vaultId: string,
+    expectedSaltHex: string,
+    rows: EncryptedRecordRow[],
+    options?: { enqueueForSync?: boolean; ownerUserId?: string }
+  ): Promise<void> {
+    const db = await this.getDB();
+    const tx = db.transaction(
+      ['vault_meta', 'encrypted_records', 'pending_sync_queue'],
+      'readwrite'
+    );
+    const meta = await tx.objectStore('vault_meta').get(vaultId);
+    if (!meta || meta.saltHex !== expectedSaltHex) {
+      tx.done.catch(() => {});
+      tx.abort();
+      throw new Error('STALE_VAULT_SESSION: Vault credentials were rotated in another tab.');
+    }
+    const recordStore = tx.objectStore('encrypted_records');
+    const queueStore = tx.objectStore('pending_sync_queue');
+    const now = Date.now();
+    for (const row of rows) {
+      await recordStore.put(row);
+      if (options?.enqueueForSync) {
+        await queueStore.put({
+          id: row.id,
+          vaultId,
+          ownerUserId: options.ownerUserId || meta.ownerUserId || 'local',
+          op: 'upsert',
+          row,
+          queuedAt: now
+        });
+      }
+    }
+    await tx.done;
+  }
+
+  /**
+   * Serializes multi-step import work under the per-vault write lock (navigator.locks / mutex)
+   * without nested lock acquisition, committing via a single atomic IndexedDB readwrite transaction
+   * with zero external awaits.
+   */
+  public async executeUnderVaultWriteLock<T>(
+    vaultId: string,
+    expectedSaltHex: string,
+    task: (helpers: {
+      getExistingRows: () => Promise<EncryptedRecordRow[]>;
+      commitRowsAtomic: (
+        rows: EncryptedRecordRow[],
+        options?: { enqueueForSync?: boolean; ownerUserId?: string }
+      ) => Promise<void>;
+    }) => Promise<T>
+  ): Promise<T> {
+    return this.withVaultWriteLock(vaultId, async () => {
+      const db = await this.getDB();
+      const meta = await db.get('vault_meta', vaultId);
+      if (!meta || meta.saltHex !== expectedSaltHex) {
+        throw new Error('STALE_VAULT_SESSION: Vault credentials were rotated in another tab.');
+      }
+      return await task({
+        getExistingRows: () => db.getAllFromIndex('encrypted_records', 'by-vault', vaultId),
+        commitRowsAtomic: (rows, options) =>
+          this.executeSaveRecordsTx(vaultId, expectedSaltHex, rows, options)
+      });
+    });
+  }
+
   /**
    * Single atomic IndexedDB readwrite transaction with zero external awaits:
    * verifies stored saltHex matches active session before writing encrypted record(s)
@@ -516,34 +582,7 @@ class StorageManager {
     options?: { enqueueForSync?: boolean; ownerUserId?: string }
   ): Promise<void> {
     await this.withVaultWriteLock(vaultId, async () => {
-      const db = await this.getDB();
-      const tx = db.transaction(
-        ['vault_meta', 'encrypted_records', 'pending_sync_queue'],
-        'readwrite'
-      );
-      const meta = await tx.objectStore('vault_meta').get(vaultId);
-      if (!meta || meta.saltHex !== expectedSaltHex) {
-        tx.done.catch(() => {});
-        tx.abort();
-        throw new Error('STALE_VAULT_SESSION: Vault credentials were rotated in another tab.');
-      }
-      const recordStore = tx.objectStore('encrypted_records');
-      const queueStore = tx.objectStore('pending_sync_queue');
-      const now = Date.now();
-      for (const row of rows) {
-        await recordStore.put(row);
-        if (options?.enqueueForSync) {
-          await queueStore.put({
-            id: row.id,
-            vaultId,
-            ownerUserId: options.ownerUserId || meta.ownerUserId || 'local',
-            op: 'upsert',
-            row,
-            queuedAt: now
-          });
-        }
-      }
-      await tx.done;
+      await this.executeSaveRecordsTx(vaultId, expectedSaltHex, rows, options);
     });
   }
 

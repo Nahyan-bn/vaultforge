@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
 import { useVaultStore } from '../store/vaultStore';
+import {
+  BACKUP_MAX_FILE_BYTES,
+  buildPlaintextCsv,
+  parseAndValidateBackupInput
+} from '../crypto/backupValidation';
 import type { BackupPackage } from '../crypto/types';
 import {
   Download,
@@ -42,24 +47,36 @@ export const BackupRestore: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (file.size > BACKUP_MAX_FILE_BYTES) {
+      setParsedBackup(null);
+      setImportStatus({
+        type: 'error',
+        msg: 'Backup file exceeds the maximum allowed size limit.'
+      });
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
-        const parsed = JSON.parse(event.target?.result as string) as BackupPackage;
-        if (parsed.format !== 'VAULTFORGE_ENCRYPTED_BACKUP' || !parsed.vaultMeta) {
-          setParsedBackup(null);
-          setImportStatus({ type: 'error', msg: 'Invalid backup format: missing VAULTFORGE_ENCRYPTED_BACKUP header.' });
-          return;
-        }
+        const rawText = typeof event.target?.result === 'string' ? event.target.result : '';
+        const parsed = parseAndValidateBackupInput(rawText);
         setParsedBackup(parsed);
         setImportStatus({
           type: 'info',
-          msg: `Loaded "${parsed.vaultMeta.name}" (${parsed.encryptedRecords?.length || 0} encrypted rows). Enter the backup Master Password or Recovery Key to decrypt and re-seal into your active vault.`
+          msg: `Loaded "${parsed.vaultMeta.name}" (${parsed.encryptedRecords.length} encrypted rows). Enter the backup Master Password or Recovery Key to decrypt and re-seal into your active vault.`
         });
       } catch (err: any) {
         setParsedBackup(null);
-        setImportStatus({ type: 'error', msg: `Parse error: ${err.message}` });
+        setImportStatus({
+          type: 'error',
+          msg: err?.message || 'Backup file is invalid or corrupted. No vault data was modified.'
+        });
       }
+    };
+    reader.onerror = () => {
+      setParsedBackup(null);
+      setImportStatus({ type: 'error', msg: 'Unable to read the selected backup file.' });
     };
     reader.readAsText(file);
   };
@@ -76,7 +93,7 @@ export const BackupRestore: React.FC = () => {
       });
       setImportStatus({
         type: 'success',
-        msg: `Successfully imported ${res.importedCount} item(s)${res.categoriesMerged > 0 ? ` and ${res.categoriesMerged} category(s)` : ''} into "${activeVault.name}".`
+        msg: `Import complete: ${res.imported} imported, ${res.skipped} skipped, ${res.invalid} invalid.`
       });
       setBackupPassword('');
       setBackupRecoveryKey('');
@@ -94,22 +111,8 @@ export const BackupRestore: React.FC = () => {
   const handleExportPlaintextCsv = () => {
     if (!csvWarningConfirmed) return;
 
-    const active = records.filter((r) => !r.isDeleted);
-    const catMap = new Map(categories.map((c) => [c.id, c.name]));
-    let csv = 'type,title,category,username,password,notes\n';
-
-    for (const r of active) {
-      const type = r.type;
-      const title = `"${(r.title || '').replace(/"/g, '""')}"`;
-      const catName = (r.categoryId && catMap.get(r.categoryId)) || r.category || '';
-      const cat = `"${catName.replace(/"/g, '""')}"`;
-      const user = r.type === 'login' ? `"${((r as any).username || '').replace(/"/g, '""')}"` : '""';
-      const pwd = r.type === 'login' ? `"${((r as any).password || '').replace(/"/g, '""')}"` : '""';
-      const notes = `"${(r.notes || '').replace(/"/g, '""')}"`;
-      csv += `${type},${title},${cat},${user},${pwd},${notes}\n`;
-    }
-
-    const blob = new Blob([csv], { type: 'text/csv' });
+    const csv = buildPlaintextCsv(records, categories);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

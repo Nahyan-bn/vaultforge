@@ -6,6 +6,7 @@
 
 import { create } from 'zustand';
 import { cryptoBridge } from '../crypto/bridge';
+import { BackupAbortError, parseAndValidateBackupInput } from '../crypto/backupValidation';
 import type { BackupPackage, CloudVaultRow, KdfParams } from '../crypto/types';
 import { getSupabaseClient } from '../lib/supabase';
 import {
@@ -207,9 +208,9 @@ interface VaultState {
   updateCategory: (id: string, updates: Partial<Pick<VaultCategory, 'name' | 'color'>>) => Promise<void>;
   deleteCategory: (id: string) => Promise<void>;
   importBackup: (
-    backupPackage: BackupPackage,
+    backupPackageOrText: BackupPackage | string,
     credentials: { password?: string; recoveryKeyHex?: string }
-  ) => Promise<{ importedCount: number; categoriesMerged: number }>;
+  ) => Promise<{ imported: number; skipped: number; invalid: number }>;
   exportBackupPackage: () => Promise<BackupPackage>;
   changeMasterPassword: (
     currentPassword: string,
@@ -1198,67 +1199,95 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     }
   },
 
-  importBackup: async (backupPackage, credentials) => {
+  importBackup: async (backupPackageOrText, credentials) => {
     const { activeVault, isUnlocked, categories, records, cloudUser } = get();
     if (!activeVault || !isUnlocked) throw new Error('Vault is locked');
     assertNotRotating(activeVault.id);
 
-    const result = await cryptoBridge.importBackup(
-      activeVault.id,
-      activeVault.saltHex,
-      backupPackage,
-      {
-        password: credentials.password,
-        recoveryKeyHex: credentials.recoveryKeyHex,
-        existingCategories: categories
+    try {
+      const validatedPkg = parseAndValidateBackupInput(backupPackageOrText);
+      const deviceId = get().deviceId || (await storageManager.getOrCreateDeviceId());
+      const shouldEnqueue = Boolean(cloudUser || activeVault.ownerUserId);
+
+      const { result, wroteRows } = await storageManager.executeUnderVaultWriteLock(
+        activeVault.id,
+        activeVault.saltHex,
+        async ({ getExistingRows, commitRowsAtomic }) => {
+          assertNotRotating(activeVault.id);
+          const existingRows = await getExistingRows();
+
+          const workerRes = await cryptoBridge.importBackup(
+            activeVault.id,
+            activeVault.saltHex,
+            validatedPkg,
+            {
+              deviceId,
+              password: credentials.password,
+              recoveryKeyHex: credentials.recoveryKeyHex,
+              existingRows,
+              existingCategories: categories
+            }
+          );
+
+          assertNotRotating(activeVault.id);
+
+          const rowsToPersist: EncryptedRecordRow[] = [...workerRes.sealedRows];
+          if (workerRes.categoriesRow) {
+            rowsToPersist.push(workerRes.categoriesRow);
+          }
+
+          if (rowsToPersist.length > 0) {
+            await commitRowsAtomic(rowsToPersist, {
+              enqueueForSync: shouldEnqueue,
+              ownerUserId: cloudUser?.id || activeVault.ownerUserId
+            });
+          }
+
+          return { result: workerRes, wroteRows: rowsToPersist.length };
+        }
+      );
+
+      const nextRecords = [...records, ...result.decryptedItems];
+      const nextCategories = result.categoriesRow ? result.mergedCategories : categories;
+
+      if (wroteRows > 0) {
+        set({
+          records: nextRecords,
+          categories: nextCategories,
+          analytics: analyzeVaultHealth(nextRecords, get().preferences.passwordAgeThresholdDays),
+          ...(shouldEnqueue ? { syncStatus: get().aalState.needsAal2 ? 'mfa_required' : 'pending' } : {})
+        });
       }
-    );
 
-    const deviceId = get().deviceId || (await storageManager.getOrCreateDeviceId());
-    const normalizedImported = result.decryptedItems.map((item) => ({
-      ...item,
-      version: item.version ?? 1,
-      deviceId: item.deviceId || deviceId
-    }));
+      await get().logAudit(
+        'BACKUP',
+        'INFO',
+        `Imported ${result.imported} item(s) (${result.skipped} skipped, ${result.invalid} invalid)`
+      );
 
-    const rowsToPersist: EncryptedRecordRow[] = [...result.sealedRows];
-    if (result.categoriesRow) {
-      rowsToPersist.push(result.categoriesRow);
+      if (wroteRows > 0 && cloudUser && !get().aalState.needsAal2) {
+        void get().syncWithCloud();
+      }
+
+      return {
+        imported: result.imported,
+        skipped: result.skipped,
+        invalid: result.invalid
+      };
+    } catch (err: any) {
+      const msg = typeof err?.message === 'string' ? err.message : '';
+      if (
+        err instanceof BackupAbortError ||
+        msg.startsWith('ROTATION_IN_PROGRESS') ||
+        msg.startsWith('STALE_VAULT_SESSION') ||
+        msg.startsWith('VAULT_LOCKED') ||
+        msg.startsWith('KDF_FLOOR_VIOLATION') ||
+        msg === 'Vault is locked'
+      ) {
+        throw err;
+      }
+      throw new Error('Backup decryption failed. Check your Master Password or Recovery Key.');
     }
-
-    const shouldEnqueue = Boolean(cloudUser || activeVault.ownerUserId);
-    assertNotRotating(activeVault.id);
-    if (rowsToPersist.length > 0) {
-      await storageManager.saveRecordsAtomic(activeVault.id, activeVault.saltHex, rowsToPersist, {
-        enqueueForSync: shouldEnqueue,
-        ownerUserId: cloudUser?.id || activeVault.ownerUserId
-      });
-    }
-
-    const nextRecords = [...records, ...normalizedImported];
-    const nextCategories = result.categoriesRow ? result.mergedCategories : categories;
-
-    set({
-      records: nextRecords,
-      categories: nextCategories,
-      analytics: analyzeVaultHealth(nextRecords, get().preferences.passwordAgeThresholdDays),
-      ...(shouldEnqueue ? { syncStatus: get().aalState.needsAal2 ? 'mfa_required' : 'pending' } : {})
-    });
-
-    await get().logAudit(
-      'BACKUP',
-      'INFO',
-      `Imported ${result.decryptedItems.length} encrypted records cleanly`
-    );
-
-    if (cloudUser && !get().aalState.needsAal2) {
-      void get().syncWithCloud();
-    }
-
-    return {
-      importedCount: result.decryptedItems.length,
-      categoriesMerged: result.categoriesRow ? result.mergedCategories.length - categories.length : 0
-    };
   },
 
   exportBackupPackage: async () => {

@@ -228,9 +228,11 @@ export type WorkerRequest =
       type: 'IMPORT_BACKUP';
       targetVaultId: string;
       targetSaltHex: string;
+      deviceId: string;
       backupPackage: BackupPackage;
       password?: string;
       recoveryKeyHex?: string;
+      existingRows: WorkerEncryptedRow[];
       existingCategories: VaultCategory[];
     }
   | {
@@ -308,6 +310,9 @@ export interface ImportBackupWorkerResult {
   decryptedItems: DecryptedRecord[];
   categoriesRow: WorkerEncryptedRow | null;
   mergedCategories: VaultCategory[];
+  imported: number;
+  skipped: number;
+  invalid: number;
 }
 
 export type WorkerResponse = {

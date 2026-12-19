@@ -14,6 +14,12 @@ import {
   buildRecoveryDekAad,
   buildCloudPayloadAad
 } from './kdfFloor';
+import {
+  BackupAbortError,
+  safeJsonParseStrict,
+  sanitizeBackupPackageStrict,
+  validateAndSanitizeDecryptedBackupPayload
+} from './backupValidation';
 import { mergeVaultRecords, mergeVaultCategories } from '../utils/syncMerge';
 import type {
   WorkerRequest,
@@ -233,14 +239,20 @@ function openCloudPayloadWithKey(
 
 function derivePasswordKek(password: string, saltHex: string, params: KdfParams): Uint8Array {
   const salt = sodium.from_hex(saltHex);
-  return sodium.crypto_pwhash(
-    32,
-    password,
-    salt,
-    params.opslimit,
-    params.memlimit,
-    params.algorithm || sodium.crypto_pwhash_ALG_ARGON2ID13
-  );
+  const pwBytes = sodium.from_string(password);
+  try {
+    return sodium.crypto_pwhash(
+      32,
+      pwBytes,
+      salt,
+      params.opslimit,
+      params.memlimit,
+      params.algorithm || sodium.crypto_pwhash_ALG_ARGON2ID13
+    );
+  } finally {
+    sodium.memzero(pwBytes);
+    sodium.memzero(salt);
+  }
 }
 
 function deriveLegacyRecoveryKek(recoveryKeyHex: string): Uint8Array {
@@ -446,6 +458,131 @@ function unwrapRecoveryWithMigrationCheck(params: {
 
 function randomRecordId(): string {
   return `rec_${sodium.to_hex(sodium.randombytes_buf(12))}`;
+}
+
+function randomCategoryId(): string {
+  return `cat_${sodium.to_hex(sodium.randombytes_buf(12))}`;
+}
+
+interface NormalizedContentIdentity {
+  type: DecryptedRecord['type'];
+  title: string;
+  username: string;
+  password: string;
+  url: string;
+  notes: string;
+  category: string;
+  customFields: Array<{ label: string; value: string; isSensitive: boolean }>;
+  content?: string;
+  cardholderName?: string;
+  cardNumber?: string;
+  expiryMonth?: string;
+  expiryYear?: string;
+  cvv?: string;
+  pin?: string;
+  service?: string;
+  apiKey?: string;
+  apiSecret?: string;
+  endpointUrl?: string;
+}
+
+function toNormalizedContentIdentity(
+  record: DecryptedRecord,
+  categoryNameById: Map<string, string>
+): NormalizedContentIdentity {
+  const resolvedCategory =
+    (record.categoryId && categoryNameById.get(record.categoryId)) ||
+    (record.category || '').trim();
+  const customFields = (record.customFields || []).map((cf) => ({
+    label: cf.label,
+    value: cf.value,
+    isSensitive: Boolean(cf.isSensitive)
+  }));
+
+  const base: NormalizedContentIdentity = {
+    type: record.type,
+    title: record.title || '',
+    username: record.type === 'login' ? record.username || '' : '',
+    password: record.type === 'login' ? record.password || '' : '',
+    url:
+      record.type === 'login'
+        ? record.website ?? (record as any).url ?? ''
+        : record.type === 'api_key'
+        ? record.endpointUrl || ''
+        : '',
+    notes: record.notes || '',
+    category: resolvedCategory,
+    customFields
+  };
+
+  if (record.type === 'note') {
+    base.content = record.content || '';
+  } else if (record.type === 'card') {
+    base.cardholderName = record.cardholderName || '';
+    base.cardNumber = record.cardNumber || '';
+    base.expiryMonth = record.expiryMonth || '';
+    base.expiryYear = record.expiryYear || '';
+    base.cvv = record.cvv || '';
+    base.pin = record.pin || '';
+  } else if (record.type === 'api_key') {
+    base.service = record.service || '';
+    base.apiKey = record.apiKey || '';
+    base.apiSecret = record.apiSecret || '';
+    base.endpointUrl = record.endpointUrl || '';
+  }
+
+  return base;
+}
+
+function digestNormalizedIdentity(identity: NormalizedContentIdentity): string {
+  const canonicalBytes = sodium.from_string(JSON.stringify(identity));
+  try {
+    const hash = sodium.crypto_generichash(32, canonicalBytes, null);
+    return sodium.to_hex(hash);
+  } finally {
+    sodium.memzero(canonicalBytes);
+  }
+}
+
+function areNormalizedIdentitiesEqual(
+  a: NormalizedContentIdentity,
+  b: NormalizedContentIdentity
+): boolean {
+  if (
+    a.type !== b.type ||
+    a.title !== b.title ||
+    a.username !== b.username ||
+    a.password !== b.password ||
+    a.url !== b.url ||
+    a.notes !== b.notes ||
+    a.category !== b.category ||
+    a.content !== b.content ||
+    a.cardholderName !== b.cardholderName ||
+    a.cardNumber !== b.cardNumber ||
+    a.expiryMonth !== b.expiryMonth ||
+    a.expiryYear !== b.expiryYear ||
+    a.cvv !== b.cvv ||
+    a.pin !== b.pin ||
+    a.service !== b.service ||
+    a.apiKey !== b.apiKey ||
+    a.apiSecret !== b.apiSecret ||
+    a.endpointUrl !== b.endpointUrl ||
+    a.customFields.length !== b.customFields.length
+  ) {
+    return false;
+  }
+  for (let i = 0; i < a.customFields.length; i++) {
+    const cfA = a.customFields[i];
+    const cfB = b.customFields[i];
+    if (
+      cfA.label !== cfB.label ||
+      cfA.value !== cfB.value ||
+      cfA.isSensitive !== cfB.isSensitive
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerResponse> {
@@ -1083,100 +1220,213 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
 
       case 'IMPORT_BACKUP': {
         const session = requireActiveSession(req.targetVaultId, req.targetSaltHex);
-        const pkg = req.backupPackage;
-        if (!pkg || pkg.format !== 'VAULTFORGE_ENCRYPTED_BACKUP' || !pkg.vaultMeta) {
-          throw new Error('Invalid backup format: missing VAULTFORGE_ENCRYPTED_BACKUP header.');
-        }
-
+        const pkg = sanitizeBackupPackageStrict(req.backupPackage);
         const meta = pkg.vaultMeta;
-        if (!meta.saltHex || !meta.kdfParams || !meta.primaryWrappedDek || !meta.recoveryWrappedDek) {
-          throw new Error('Backup metadata is incomplete.');
-        }
+        const sourceVaultId = meta.vaultId || meta.id || pkg.encryptedRecords[0]?.vaultId || '';
 
         let backupKek: Uint8Array | null = null;
         let backupDek: Uint8Array | null = null;
-        const sourceVaultId = meta.vaultId || meta.id || pkg.encryptedRecords?.[0]?.vaultId || '';
 
         try {
-          if (req.password && req.password.length > 0) {
-            const unwrapped = unwrapPrimaryWithMigrationCheck({
-              password: req.password,
-              vaultId: sourceVaultId,
-              saltHex: meta.saltHex,
-              kdfParams: meta.kdfParams,
-              wrapped: meta.primaryWrappedDek,
-              envelopeVersion: meta.envelopeVersion ?? 1,
-              isFromServer: false
-            });
-            backupKek = unwrapped.kek;
-            backupDek = unwrapped.dek;
-          } else if (req.recoveryKeyHex && req.recoveryKeyHex.trim().length > 0) {
-            const unwrapped = unwrapRecoveryWithMigrationCheck({
-              recoveryKeyHex: req.recoveryKeyHex,
-              vaultId: sourceVaultId,
-              wrapped: meta.recoveryWrappedDek,
-              recoveryVersion: meta.recoveryVersion ?? 1,
-              isFromServer: false
-            });
-            backupDek = unwrapped.dek;
-          } else {
-            throw new Error('Provide the backup Master Password or Emergency Recovery Key.');
+          const hasPassword = typeof req.password === 'string' && req.password.length > 0;
+          const hasRecovery =
+            typeof req.recoveryKeyHex === 'string' && req.recoveryKeyHex.trim().length > 0;
+
+          if (!hasPassword && !hasRecovery) {
+            throw new BackupAbortError('Provide the backup Master Password or Emergency Recovery Key.');
           }
 
-          const decryptedItems: DecryptedRecord[] = [];
-          const sealedRows: WorkerEncryptedRow[] = [];
-          const importedCategories: VaultCategory[] = [];
-          const rows = Array.isArray(pkg.encryptedRecords) ? pkg.encryptedRecords : [];
+          try {
+            if (hasPassword) {
+              const unwrapped = unwrapPrimaryWithMigrationCheck({
+                password: req.password!,
+                vaultId: sourceVaultId,
+                saltHex: meta.saltHex,
+                kdfParams: meta.kdfParams,
+                wrapped: meta.primaryWrappedDek,
+                envelopeVersion: meta.envelopeVersion ?? 1,
+                isFromServer: false
+              });
+              backupKek = unwrapped.kek;
+              backupDek = unwrapped.dek;
+            } else {
+              const unwrapped = unwrapRecoveryWithMigrationCheck({
+                recoveryKeyHex: req.recoveryKeyHex!,
+                vaultId: sourceVaultId,
+                wrapped: meta.recoveryWrappedDek,
+                recoveryVersion: meta.recoveryVersion ?? 1,
+                isFromServer: false
+              });
+              backupDek = unwrapped.dek;
+            }
+          } catch (err: any) {
+            if (err instanceof BackupAbortError || err?.message?.startsWith('KDF_FLOOR_VIOLATION')) {
+              throw err;
+            }
+            throw new BackupAbortError('Backup decryption failed. Check your Master Password or Recovery Key.');
+          }
 
-          for (const row of rows) {
+          // Decrypt existing vault rows inside the worker so comparison secrets never cross IPC
+          const existingDecrypted = decryptRowsWithDek(
+            Array.isArray(req.existingRows) ? req.existingRows : [],
+            session.dek,
+            req.targetVaultId
+          );
+
+          const mergedCategories: VaultCategory[] = [];
+          const existingById = new Map<string, VaultCategory>();
+          const existingByLowerName = new Map<string, VaultCategory>();
+          const categoryNameById = new Map<string, string>();
+
+          for (const c of [...existingDecrypted.categories, ...(req.existingCategories || [])]) {
+            if (!c || typeof c.id !== 'string' || typeof c.name !== 'string') continue;
+            const cleanName = c.name.trim();
+            if (!cleanName) continue;
+            if (!existingById.has(c.id)) {
+              const cleanCat: VaultCategory = {
+                id: c.id,
+                name: cleanName,
+                color: c.color || '#22E3FF'
+              };
+              mergedCategories.push(cleanCat);
+              existingById.set(cleanCat.id, cleanCat);
+              const lower = cleanName.toLowerCase();
+              if (!existingByLowerName.has(lower)) {
+                existingByLowerName.set(lower, cleanCat);
+              }
+              categoryNameById.set(cleanCat.id, cleanCat.name);
+            }
+          }
+
+          const seenIdentities = new Map<string, NormalizedContentIdentity[]>();
+          const registerIdentity = (identity: NormalizedContentIdentity): boolean => {
+            const digest = digestNormalizedIdentity(identity);
+            const bucket = seenIdentities.get(digest) || [];
+            for (const existing of bucket) {
+              if (areNormalizedIdentitiesEqual(existing, identity)) {
+                return false;
+              }
+            }
+            bucket.push(identity);
+            seenIdentities.set(digest, bucket);
+            return true;
+          };
+
+          for (const existingItem of existingDecrypted.records) {
+            if (existingItem.isDeleted || (existingItem as any).deleted) continue;
+            registerIdentity(toNormalizedContentIdentity(existingItem, categoryNameById));
+          }
+
+          // Pass 1: Decrypt and strictly parse all rows before accepting any item.
+          // Any AEAD decryption error, JSON error, or prototype-key error aborts the entire import.
+          const parsedPayloads: Array<{ rowType: string; parsed: unknown }> = [];
+          for (const row of pkg.encryptedRecords) {
             const fallbackAd = `VAULTFORGE_RECORD:${row.vaultId || sourceVaultId}:${row.id}`;
-            const plaintext = openPayloadWithKey(row.encryptedPayload, backupDek, fallbackAd);
-            const parsed = JSON.parse(plaintext);
+            let plaintext: string;
+            try {
+              plaintext = openPayloadWithKey(row.encryptedPayload, backupDek, fallbackAd);
+            } catch {
+              throw new BackupAbortError('Backup decryption failed: integrity check failed.');
+            }
+            const parsed = safeJsonParseStrict(plaintext);
+            parsedPayloads.push({ rowType: row.type, parsed });
+          }
 
-            if (row.type === 'vault_categories' || parsed?.type === 'vault_categories') {
-              if (Array.isArray(parsed?.categories)) {
-                for (const c of parsed.categories) {
-                  if (c && typeof c.id === 'string' && typeof c.name === 'string') {
-                    importedCategories.push({
-                      id: c.id,
-                      name: c.name,
-                      color: typeof c.color === 'string' ? c.color : '#22E3FF'
-                    });
-                  }
-                }
+          // Pass 2: Extract & reconcile backup categories by name
+          const backupCategoryPayloads: VaultCategory[] = [];
+          const recordPayloads: unknown[] = [];
+
+          for (const entry of parsedPayloads) {
+            const asObj = entry.parsed as Record<string, unknown> | null;
+            if (entry.rowType === 'vault_categories' || (asObj && typeof asObj === 'object' && asObj.type === 'vault_categories')) {
+              const catRes = validateAndSanitizeDecryptedBackupPayload(
+                entry.parsed,
+                req.targetVaultId,
+                'cat_unused',
+                req.deviceId
+              );
+              if (catRes.kind === 'categories') {
+                backupCategoryPayloads.push(...catRes.categories);
               }
               continue;
             }
+            recordPayloads.push(entry.parsed);
+          }
 
-            if (!parsed || typeof parsed !== 'object' || !parsed.type || !parsed.title) {
-              throw new Error(`Invalid record schema in backup row ${row.id}.`);
+          const backupCatIdToTarget = new Map<string, VaultCategory>();
+          let newCategoriesCreated = 0;
+
+          for (const bCat of backupCategoryPayloads) {
+            const lower = bCat.name.trim().toLowerCase();
+            if (!lower) continue;
+            const existingMatch = existingByLowerName.get(lower);
+            if (existingMatch) {
+              backupCatIdToTarget.set(bCat.id, existingMatch);
+            } else {
+              const createdCat: VaultCategory = {
+                id: randomCategoryId(),
+                name: bCat.name.trim(),
+                color: bCat.color || '#22E3FF'
+              };
+              mergedCategories.push(createdCat);
+              existingById.set(createdCat.id, createdCat);
+              existingByLowerName.set(lower, createdCat);
+              categoryNameById.set(createdCat.id, createdCat.name);
+              backupCatIdToTarget.set(bCat.id, createdCat);
+              newCategoriesCreated += 1;
             }
+          }
 
-            const now = Date.now();
-            const newId = randomRecordId();
-            const createdAt = typeof parsed.createdAt === 'number' ? parsed.createdAt : now;
-            const updatedAt = typeof parsed.updatedAt === 'number' ? parsed.updatedAt : createdAt;
+          // Pass 3: Validate, remap categories, deduplicate inside worker, and re-seal valid items
+          const decryptedItems: DecryptedRecord[] = [];
+          const sealedRows: WorkerEncryptedRow[] = [];
+          let imported = 0;
+          let skipped = 0;
+          let invalid = 0;
 
-            const cleanItem: DecryptedRecord = normalizeRecord(
-              {
-                ...parsed,
-                id: newId,
-                vaultId: req.targetVaultId,
-                createdAt,
-                updatedAt,
-                ...(parsed.type === 'login'
-                  ? { passwordUpdatedAt: parsed.passwordUpdatedAt ?? updatedAt }
-                  : {})
-              },
-              req.targetVaultId
+          for (const rawPayload of recordPayloads) {
+            const freshId = randomRecordId();
+            const validation = validateAndSanitizeDecryptedBackupPayload(
+              rawPayload,
+              req.targetVaultId,
+              freshId,
+              req.deviceId
             );
 
-            delete (cleanItem as any).pinAuth;
-            delete (cleanItem as any).irisAuth;
-            delete (cleanItem as any).govVerification;
-            delete (cleanItem as any).biometricAuth;
+            if (validation.kind === 'tombstone') {
+              skipped += 1;
+              continue;
+            }
+            if (validation.kind === 'invalid' || validation.kind === 'categories') {
+              invalid += 1;
+              continue;
+            }
 
-            const adStr = `VAULTFORGE_RECORD:${req.targetVaultId}:${newId}`;
+            const cleanItem = validation.item;
+            let resolvedCategory: VaultCategory | undefined;
+            if (validation.rawCategoryId && backupCatIdToTarget.has(validation.rawCategoryId)) {
+              resolvedCategory = backupCatIdToTarget.get(validation.rawCategoryId);
+            } else if (validation.rawCategoryId && existingById.has(validation.rawCategoryId)) {
+              resolvedCategory = existingById.get(validation.rawCategoryId);
+            } else if (validation.rawCategoryName) {
+              resolvedCategory = existingByLowerName.get(validation.rawCategoryName.toLowerCase());
+            }
+
+            if (resolvedCategory) {
+              cleanItem.categoryId = resolvedCategory.id;
+              cleanItem.category = resolvedCategory.name;
+            } else {
+              delete cleanItem.categoryId;
+              cleanItem.category = validation.rawCategoryName || '';
+            }
+
+            const identity = toNormalizedContentIdentity(cleanItem, categoryNameById);
+            if (!registerIdentity(identity)) {
+              skipped += 1;
+              continue;
+            }
+
+            const adStr = `VAULTFORGE_RECORD:${req.targetVaultId}:${cleanItem.id}`;
             const { payload, digestHex } = sealPlaintextWithKey(
               JSON.stringify(cleanItem),
               session.dek,
@@ -1184,33 +1434,23 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
             );
 
             sealedRows.push({
-              id: newId,
+              id: cleanItem.id,
               vaultId: req.targetVaultId,
               type: cleanItem.type,
               encryptedPayload: payload,
               createdAt: cleanItem.createdAt,
               updatedAt: cleanItem.updatedAt,
-              isDeleted: cleanItem.isDeleted,
+              isDeleted: false,
               isFavorite: cleanItem.isFavorite,
               category: cleanItem.category || '',
               digestHex
             });
             decryptedItems.push(cleanItem);
+            imported += 1;
           }
 
-          const categoryMap = new Map<string, VaultCategory>();
-          for (const c of req.existingCategories || []) {
-            categoryMap.set(c.id, c);
-          }
-          for (const c of importedCategories) {
-            if (!categoryMap.has(c.id)) {
-              categoryMap.set(c.id, c);
-            }
-          }
-          const mergedCategories = Array.from(categoryMap.values());
           let categoriesRow: WorkerEncryptedRow | null = null;
-
-          if (importedCategories.length > 0) {
+          if (newCategoriesCreated > 0) {
             const catRecordId = `vf_categories_${req.targetVaultId}`;
             const now = Date.now();
             const catPlain = JSON.stringify({
@@ -1241,7 +1481,10 @@ export async function handleCryptoRequest(req: WorkerRequest): Promise<WorkerRes
             sealedRows,
             decryptedItems,
             categoriesRow,
-            mergedCategories
+            mergedCategories,
+            imported,
+            skipped,
+            invalid
           };
 
           return { id: req.id, success: true, data: out };

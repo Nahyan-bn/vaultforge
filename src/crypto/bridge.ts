@@ -347,15 +347,23 @@ class CryptoBridge {
     targetVaultId: string,
     targetSaltHex: string,
     backupPackage: BackupPackage,
-    options: { password?: string; recoveryKeyHex?: string; existingCategories: VaultCategory[] }
+    options: {
+      deviceId: string;
+      password?: string;
+      recoveryKeyHex?: string;
+      existingRows: WorkerEncryptedRow[];
+      existingCategories: VaultCategory[];
+    }
   ): Promise<ImportBackupWorkerResult> {
     return this.send({
       type: 'IMPORT_BACKUP',
       targetVaultId,
       targetSaltHex,
+      deviceId: options.deviceId,
       backupPackage,
       password: options.password,
       recoveryKeyHex: options.recoveryKeyHex,
+      existingRows: options.existingRows,
       existingCategories: options.existingCategories
     });
   }
