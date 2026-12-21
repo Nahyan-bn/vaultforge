@@ -10,7 +10,7 @@ interface OrbProps {
 export const SecurityScoreOrb: React.FC<OrbProps> = ({ score, size = 'md', className = '' }) => {
   const getScoreColor = (s: number) => {
     if (s >= 85) return { stroke: '#22C55E', text: 'text-cyber-success', glow: 'shadow-[0_0_30px_rgba(34,197,94,0.3)]', label: 'EXCELLENT' };
-    if (s >= 65) return { stroke: '#22E3FF', text: 'text-cyber-cyan', glow: 'shadow-[0_0_30px_rgba(34,227,255,0.3)]', label: 'HEALTHY' };
+    if (s >= 65) return { stroke: '#c06cff', text: 'text-cyber-cyan', glow: 'shadow-[0_0_30px_rgba(192,108,255,0.35)]', label: 'HEALTHY' };
     if (s >= 40) return { stroke: '#F59E0B', text: 'text-cyber-warning', glow: 'shadow-[0_0_30px_rgba(245,158,11,0.3)]', label: 'ATTENTION' };
     return { stroke: '#FF4D6D', text: 'text-cyber-danger', glow: 'shadow-[0_0_30px_rgba(255,77,109,0.3)]', label: 'CRITICAL' };
   };
@@ -35,7 +35,7 @@ export const SecurityScoreOrb: React.FC<OrbProps> = ({ score, size = 'md', class
             cy="50"
             r="40"
             fill="none"
-            stroke="#1E2D4A"
+            stroke="#3e2663"
             strokeWidth="7"
           />
           {/* Animated Progress Ring */}

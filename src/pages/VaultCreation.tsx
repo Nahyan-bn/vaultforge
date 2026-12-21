@@ -25,7 +25,7 @@ export const VaultCreation: React.FC<VaultCreationProps> = ({ onNavigate }) => {
 
   const [step, setStep] = useState(1);
   const [vaultName, setVaultName] = useState('');
-  const [vaultColor, setVaultColor] = useState('#2F6BFF');
+  const [vaultColor, setVaultColor] = useState('#8a5cf5');
 
   const [masterPassword, setMasterPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -107,7 +107,7 @@ export const VaultCreation: React.FC<VaultCreationProps> = ({ onNavigate }) => {
     URL.revokeObjectURL(url);
   };
 
-  const colors = ['#2F6BFF', '#22E3FF', '#8B5CF6', '#22C55E', '#F59E0B', '#FF4D6D'];
+  const colors = ['#8a5cf5', '#c06cff', '#b99aff', '#22C55E', '#F59E0B', '#FF4D6D'];
 
   return (
     <div className="max-w-2xl mx-auto py-8">

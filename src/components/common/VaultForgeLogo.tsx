@@ -22,13 +22,17 @@ export const VaultForgeLogo: React.FC<LogoProps> = ({
 
   const { symbol: px, text: textClass, badge: badgeClass } = sizeMap[size];
 
-  const primaryColor = variant === 'monochrome' ? '#E8EEF9' : '#2F6BFF';
-  const cyanColor = variant === 'monochrome' ? '#8FA0BF' : '#22E3FF';
-  const violetColor = variant === 'monochrome' ? '#E8EEF9' : '#8B5CF6';
-  const forgeGlow = variant === 'monochrome' ? '#E8EEF9' : '#F59E0B';
+  const primaryColor = variant === 'monochrome' ? '#f3ebff' : '#8a5cf5';
+  const orchidColor = variant === 'monochrome' ? '#c9a9ff' : '#c06cff';
+  const lavenderColor = variant === 'monochrome' ? '#f3ebff' : '#b99aff';
+  const forgeSpark = variant === 'monochrome' ? '#f3ebff' : '#f3ebff';
 
   const SymbolSVG = (
-    <div className={`relative inline-flex items-center justify-center shrink-0 ${glow ? 'drop-shadow-[0_0_12px_rgba(34,227,255,0.4)]' : ''}`}>
+    <div
+      className={`relative inline-flex items-center justify-center shrink-0 ${
+        glow ? 'drop-shadow-[0_0_12px_rgba(192,108,255,0.45)]' : ''
+      }`}
+    >
       <svg
         width={px}
         height={px}
@@ -37,11 +41,11 @@ export const VaultForgeLogo: React.FC<LogoProps> = ({
         xmlns="http://www.w3.org/2000/svg"
         className="transition-transform duration-300 hover:rotate-6"
       >
-        {/* Outer Hexagonal Shield Shell */}
+        {/* Outer Hexagonal Vault Shell */}
         <polygon
           points="50,6 90,28 90,72 50,94 10,72 10,28"
-          fill="#0B1220"
-          stroke={cyanColor}
+          fill="#1c0f2b"
+          stroke={orchidColor}
           strokeWidth="3.5"
           strokeLinejoin="round"
         />
@@ -49,7 +53,7 @@ export const VaultForgeLogo: React.FC<LogoProps> = ({
         {/* Mid Mechanical Interlock Ring */}
         <polygon
           points="50,18 78,33 78,67 50,82 22,67 22,33"
-          fill="#101A2E"
+          fill="#241438"
           stroke={primaryColor}
           strokeWidth="2.5"
           strokeDasharray="6 3"
@@ -61,31 +65,31 @@ export const VaultForgeLogo: React.FC<LogoProps> = ({
           cx="50"
           cy="46"
           r="10"
-          fill="#05070D"
-          stroke={violetColor}
+          fill="#140b1e"
+          stroke={lavenderColor}
           strokeWidth="3"
         />
         <polygon
           points="46,48 54,48 57,68 43,68"
-          fill="#05070D"
-          stroke={violetColor}
+          fill="#140b1e"
+          stroke={lavenderColor}
           strokeWidth="2"
         />
 
-        {/* Forge Energy Spark (Flame/Plasma detail at center) */}
+        {/* Forge Spark */}
         <path
           d="M50,42 L52,47 L50,51 L48,47 Z"
-          fill={forgeGlow}
+          fill={forgeSpark}
           className="animate-pulse"
         />
 
-        {/* Corner Precision Rivets */}
-        <circle cx="50" cy="11" r="2.5" fill={cyanColor} />
-        <circle cx="85" cy="30" r="2.5" fill={cyanColor} />
-        <circle cx="85" cy="70" r="2.5" fill={cyanColor} />
-        <circle cx="50" cy="89" r="2.5" fill={cyanColor} />
-        <circle cx="15" cy="70" r="2.5" fill={cyanColor} />
-        <circle cx="15" cy="30" r="2.5" fill={cyanColor} />
+        {/* Precision Rivets */}
+        <circle cx="50" cy="11" r="2.5" fill={orchidColor} />
+        <circle cx="85" cy="30" r="2.5" fill={orchidColor} />
+        <circle cx="85" cy="70" r="2.5" fill={orchidColor} />
+        <circle cx="50" cy="89" r="2.5" fill={orchidColor} />
+        <circle cx="15" cy="70" r="2.5" fill={orchidColor} />
+        <circle cx="15" cy="30" r="2.5" fill={orchidColor} />
       </svg>
     </div>
   );
@@ -103,15 +107,17 @@ export const VaultForgeLogo: React.FC<LogoProps> = ({
       {SymbolSVG}
       <div className="flex flex-col leading-none">
         <div className="flex items-center gap-1.5">
-          <span className={`font-display font-extrabold tracking-wider ${textClass} text-white`}>
+          <span className={`font-display font-bold tracking-wider ${textClass} text-white`}>
             VAULT<span className="text-cyber-cyan">FORGE</span>
           </span>
-          <span className={`px-1.5 py-0.5 rounded border border-cyber-cyan/30 bg-cyber-cyan/10 font-mono text-cyber-cyan font-semibold uppercase tracking-widest ${badgeClass}`}>
-            C-CORE
+          <span
+            className={`px-1.5 py-0.5 rounded border border-cyber-cyan/40 bg-cyber-cyan/15 font-mono text-cyber-cyan font-semibold uppercase tracking-widest ${badgeClass}`}
+          >
+            V2
           </span>
         </div>
         <span className="text-[10px] tracking-wider text-cyber-muted font-mono uppercase mt-0.5">
-          Applied Cryptography Vault
+          Zero-Knowledge Vault
         </span>
       </div>
     </div>

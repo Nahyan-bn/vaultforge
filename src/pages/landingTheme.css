@@ -1,0 +1,333 @@
+/* ==========================================================================
+   VAULTFORGE — Editorial Plum & Electric Orchid Landing Theme (.vf-editorial)
+   Scoped cleanly so AppShell and internal routes share tokens via Tailwind/CSS vars.
+   ========================================================================== */
+
+.vf-editorial {
+  --vf-ink: #140b1e;
+  --vf-paper: #1c0f2b;
+  --vf-orchid: #c06cff;
+  --vf-lilac: #8a5cf5;
+  --vf-acid: #b99aff;
+  --vf-plum: #9b33b1;
+  --vf-text: #c9a9ff;
+  --vf-cream: #f3ebff;
+  --vf-line: rgba(124, 77, 255, 0.3);
+
+  background-color: var(--vf-ink);
+  color: var(--vf-text);
+  font-family: 'DM Sans', 'Inter', sans-serif;
+  font-size: 18px;
+  line-height: 1.5;
+  overflow-x: hidden;
+  position: relative;
+}
+
+.vf-editorial ::selection {
+  background: var(--vf-ink);
+  color: var(--vf-cream);
+}
+
+.vf-editorial .vf-shell {
+  width: min(1400px, calc(100% - 56px));
+  margin-inline: auto;
+  position: relative;
+  z-index: 2;
+}
+
+@media (max-width: 760px) {
+  .vf-editorial .vf-shell {
+    width: calc(100% - 32px);
+  }
+}
+
+.vf-editorial .vf-eyebrow {
+  font-family: 'DM Mono', 'JetBrains Mono', monospace;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.vf-editorial .vf-serif-em {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+/* Halftone dot-matrix overlay on orchid/lilac color-blocked sections */
+.vf-editorial .vf-halftone {
+  position: relative;
+  overflow: hidden;
+}
+
+.vf-editorial .vf-halftone::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(20, 11, 30, 0.24) 1.6px, transparent 2.3px) 0 0 / 16px 16px;
+  -webkit-mask-image: radial-gradient(60% 80% at 82% 45%, #000 0, transparent 78%);
+  mask-image: radial-gradient(60% 80% at 82% 45%, #000 0, transparent 78%);
+  z-index: 1;
+}
+
+/* Custom target reticle cursor on desktop fine pointer */
+@media (pointer: fine) {
+  .vf-editorial.vf-custom-cursor,
+  .vf-editorial.vf-custom-cursor button,
+  .vf-editorial.vf-custom-cursor a {
+    cursor: none;
+  }
+}
+
+.vf-reticle {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 45;
+  mix-blend-mode: difference;
+  will-change: transform, width, height;
+  transition: width 0.18s ease, height 0.18s ease;
+}
+
+.vf-reticle-corner {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-color: #b99aff;
+  border-style: solid;
+}
+
+.vf-reticle-tl { top: 0; left: 0; border-width: 2px 0 0 2px; }
+.vf-reticle-tr { top: 0; right: 0; border-width: 2px 2px 0 0; }
+.vf-reticle-bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
+.vf-reticle-br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+
+.vf-reticle-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 999px;
+  background: #b99aff;
+  transform: translate(-50%, -50%);
+}
+
+/* Navbar */
+.vf-editorial-nav {
+  position: fixed;
+  top: 0;
+  inset-x: 0;
+  height: 92px;
+  background: #000000;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  z-index: 40;
+}
+
+@media (max-width: 760px) {
+  .vf-editorial-nav {
+    height: 78px;
+  }
+}
+
+.vf-nav-link {
+  position: relative;
+  font-size: 15px;
+  font-weight: 600;
+  color: #f3ebff;
+  transition: color 0.2s ease;
+}
+
+.vf-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 1.5px;
+  background: var(--vf-orchid);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.22s ease;
+}
+
+.vf-nav-link:hover {
+  color: var(--vf-orchid);
+}
+
+.vf-nav-link:hover::after {
+  transform: scaleX(1);
+}
+
+.vf-pill-outline {
+  border-radius: 999px;
+  padding: 11px 20px;
+  border: 1px solid rgba(243, 235, 255, 0.45);
+  color: var(--vf-cream);
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.vf-pill-outline:hover {
+  background: var(--vf-cream);
+  color: var(--vf-ink);
+  border-color: var(--vf-cream);
+}
+
+.vf-pill-ink {
+  border-radius: 999px;
+  padding: 15px 26px;
+  background: var(--vf-ink);
+  color: var(--vf-cream);
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  border: 1.5px solid var(--vf-ink);
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.vf-pill-ink:hover {
+  background: var(--vf-cream);
+  color: var(--vf-ink);
+  transform: translateY(-1px);
+}
+
+.vf-pill-coral-outline {
+  border-radius: 999px;
+  padding: 14px 24px;
+  background: transparent;
+  color: var(--vf-ink);
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1.5px solid rgba(20, 11, 30, 0.45);
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.vf-pill-coral-outline:hover {
+  background: var(--vf-ink);
+  color: var(--vf-cream);
+  border-color: var(--vf-ink);
+}
+
+.vf-sticker {
+  width: 98px;
+  height: 98px;
+  border-radius: 999px;
+  background: var(--vf-acid);
+  border: 2px solid var(--vf-ink);
+  box-shadow: 5px 5px 0 var(--vf-ink);
+  transform: rotate(-16deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.05;
+  color: var(--vf-ink);
+  padding: 8px;
+}
+
+/* Marquee strips */
+@keyframes vf-r-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.vf-marquee-track {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  animation: vf-r-marquee 26s linear infinite;
+}
+
+.vf-marquee-track.vf-slow {
+  animation-duration: 34s;
+}
+
+.vf-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+/* 3D Studio Backdrop in Capabilities Wheel section */
+.vf-studio-bg {
+  background: radial-gradient(ellipse 90% 80% at 62% 46%, #5b46ac 0%, #3b2b85 48%, #1a0f3d 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+@keyframes vf-r-reticle-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.vf-studio-ring {
+  position: absolute;
+  top: 50%;
+  left: 62%;
+  width: 360px;
+  height: 360px;
+  border-radius: 999px;
+  border: 1px dashed rgba(255, 178, 122, 0.25);
+  pointer-events: none;
+  animation: vf-r-reticle-spin 42s linear infinite;
+}
+
+/* Capability wheel item depth */
+.vf-wheel-item {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease, filter 0.3s ease, color 0.25s ease;
+}
+
+/* Primitive marquee card hover */
+.vf-primitive-slot {
+  width: 320px;
+  height: 170px;
+  border-radius: 20px;
+  border: 1px solid rgba(165, 134, 255, 0.26);
+  background: rgba(28, 15, 43, 0.9);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
+}
+
+.vf-primitive-slot:hover {
+  transform: translateY(-14px) scale(1.04);
+  border-color: var(--vf-orchid);
+  box-shadow: 0 20px 35px -10px rgba(192, 108, 255, 0.38), 0 8px 18px -6px rgba(138, 92, 245, 0.35);
+}
+
+/* Process float animation */
+@keyframes vf-r-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.vf-float-slow {
+  animation: vf-r-float 6s ease-in-out infinite;
+}

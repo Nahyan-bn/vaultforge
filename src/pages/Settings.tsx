@@ -774,13 +774,14 @@ export const Settings: React.FC<SettingsProps> = ({
             App Shell Accent Color (Scoped to Vault Workspace)
           </label>
           <div className="flex items-center gap-3">
-            {['#22E3FF', '#2F6BFF', '#8B5CF6', '#22C55E', '#F59E0B'].map((color) => (
+            {['#c06cff', '#8a5cf5', '#b99aff', '#22C55E', '#F59E0B'].map((color) => (
               <button
                 key={color}
                 type="button"
                 onClick={() => updatePreferences({ accentColor: color })}
                 className={`w-7 h-7 rounded-full transition-transform ${
-                  (preferences.accentColor || '#22E3FF') === color
+                  (preferences.accentColor || '#c06cff') === color ||
+                  (color === '#c06cff' && (preferences.accentColor === '#22E3FF' || preferences.accentColor === '#2F6BFF'))
                     ? 'scale-110 ring-2 ring-white'
                     : 'hover:scale-105'
                 }`}

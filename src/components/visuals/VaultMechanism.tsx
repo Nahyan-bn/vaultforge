@@ -34,15 +34,15 @@ export const VaultMechanism: React.FC<VaultMechanismProps> = ({
       >
         <defs>
           <linearGradient id="cyberRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#22E3FF" stopOpacity="0.8" />
-            <stop offset="50%" stopColor="#2F6BFF" stopOpacity="0.4" />
-            <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0.8" />
+            <stop offset="0%" stopColor="#c06cff" stopOpacity="0.85" />
+            <stop offset="50%" stopColor="#8a5cf5" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#b99aff" stopOpacity="0.85" />
           </linearGradient>
 
           <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor={isLocked ? '#22E3FF' : '#22C55E'} stopOpacity="0.9" />
-            <stop offset="60%" stopColor="#0B1220" stopOpacity="0.8" />
-            <stop offset="100%" stopColor="#05070D" stopOpacity="0.9" />
+            <stop offset="0%" stopColor={isLocked ? '#c06cff' : '#22C55E'} stopOpacity="0.9" />
+            <stop offset="60%" stopColor="#1c0f2b" stopOpacity="0.8" />
+            <stop offset="100%" stopColor="#140b1e" stopOpacity="0.9" />
           </radialGradient>
         </defs>
 
@@ -51,8 +51,8 @@ export const VaultMechanism: React.FC<VaultMechanismProps> = ({
           cx="200"
           cy="200"
           r="185"
-          fill="#0B1220"
-          stroke="#1E2D4A"
+          fill="#1c0f2b"
+          stroke="#3e2663"
           strokeWidth="6"
         />
 
@@ -70,7 +70,7 @@ export const VaultMechanism: React.FC<VaultMechanismProps> = ({
               y1={y1}
               x2={x2}
               y2={y2}
-              stroke={i % 3 === 0 ? '#22E3FF' : '#1E2D4A'}
+              stroke={i % 3 === 0 ? '#c06cff' : '#3e2663'}
               strokeWidth={i % 3 === 0 ? 2 : 1}
             />
           );
@@ -94,7 +94,7 @@ export const VaultMechanism: React.FC<VaultMechanismProps> = ({
               cx={200 + 150 * Math.cos((deg * Math.PI) / 180)}
               cy={200 + 150 * Math.sin((deg * Math.PI) / 180)}
               r="4"
-              fill="#22E3FF"
+              fill="#c06cff"
             />
           ))}
         </g>
@@ -105,15 +105,15 @@ export const VaultMechanism: React.FC<VaultMechanismProps> = ({
             cx="200"
             cy="200"
             r="115"
-            fill="#101A2E"
-            stroke="#2F6BFF"
+            fill="#241438"
+            stroke="#8a5cf5"
             strokeWidth="4"
             strokeDasharray="40 10 20 10"
           />
           <polygon
             points="200,95 290,148 290,252 200,305 110,252 110,148"
             fill="none"
-            stroke="#8B5CF6"
+            stroke="#b99aff"
             strokeWidth="2"
             opacity="0.6"
           />
@@ -125,7 +125,7 @@ export const VaultMechanism: React.FC<VaultMechanismProps> = ({
           cy="200"
           r="72"
           fill="url(#coreGlow)"
-          stroke={isLocked ? '#22E3FF' : '#22C55E'}
+          stroke={isLocked ? '#c06cff' : '#22C55E'}
           strokeWidth="3.5"
           className="transition-colors duration-500"
         />
@@ -136,21 +136,21 @@ export const VaultMechanism: React.FC<VaultMechanismProps> = ({
             cx="200"
             cy="188"
             r="18"
-            fill="#05070D"
-            stroke={isLocked ? '#8B5CF6' : '#22C55E'}
+            fill="#140b1e"
+            stroke={isLocked ? '#b99aff' : '#22C55E'}
             strokeWidth="4"
           />
           <polygon
             points="192,192 208,192 214,226 186,226"
-            fill="#05070D"
-            stroke={isLocked ? '#8B5CF6' : '#22C55E'}
+            fill="#140b1e"
+            stroke={isLocked ? '#b99aff' : '#22C55E'}
             strokeWidth="3"
           />
 
           {/* Central Forge Spark */}
           <path
             d="M200,180 L204,188 L200,196 L196,188 Z"
-            fill={isLocked ? '#F59E0B' : '#22C55E'}
+            fill={isLocked ? '#f3ebff' : '#22C55E'}
             className="animate-pulse"
           />
         </g>
@@ -160,9 +160,9 @@ export const VaultMechanism: React.FC<VaultMechanismProps> = ({
           x="200"
           y="252"
           textAnchor="middle"
-          fill="#8FA0BF"
+          fill="#c9a9ff"
           fontSize="9"
-          fontFamily="JetBrains Mono, monospace"
+          fontFamily="DM Mono, monospace"
           letterSpacing="2"
         >
           {isLocked ? 'XCHACHA20-POLY1305' : 'VAULT UNLOCKED'}
@@ -171,12 +171,12 @@ export const VaultMechanism: React.FC<VaultMechanismProps> = ({
           x="200"
           y="266"
           textAnchor="middle"
-          fill={isLocked ? '#22E3FF' : '#22C55E'}
+          fill={isLocked ? '#c06cff' : '#22C55E'}
           fontSize="8"
-          fontFamily="JetBrains Mono, monospace"
+          fontFamily="DM Mono, monospace"
           fontWeight="bold"
         >
-          {isLocked ? 'ARGON2ID • 256-BIT ENVELOPE' : 'SESSION ACTIVE'}
+          {isLocked ? 'ARGON2ID13 • 256-BIT ENVELOPE' : 'SESSION ACTIVE'}
         </text>
       </svg>
     </div>

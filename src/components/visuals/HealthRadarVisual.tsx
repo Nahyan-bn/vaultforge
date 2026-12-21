@@ -69,7 +69,7 @@ export const HealthRadarVisual: React.FC<RadarProps> = ({ analytics, className =
               key={idx}
               points={points}
               fill="none"
-              stroke="#1E2D4A"
+              stroke="#3e2663"
               strokeWidth="1"
               strokeDasharray={factor === 1.0 ? 'none' : '3 3'}
             />
@@ -88,7 +88,7 @@ export const HealthRadarVisual: React.FC<RadarProps> = ({ analytics, className =
               y1={center}
               x2={x}
               y2={y}
-              stroke="#1E2D4A"
+              stroke="#3e2663"
               strokeWidth="1"
             />
           );
@@ -97,8 +97,8 @@ export const HealthRadarVisual: React.FC<RadarProps> = ({ analytics, className =
         {/* Data Polygon Fill */}
         <polygon
           points={dataPoints}
-          fill="rgba(34, 227, 255, 0.2)"
-          stroke="#22E3FF"
+          fill="rgba(192, 108, 255, 0.22)"
+          stroke="#c06cff"
           strokeWidth="2.5"
           className="transition-all duration-700"
         />
@@ -115,8 +115,8 @@ export const HealthRadarVisual: React.FC<RadarProps> = ({ analytics, className =
               cx={x}
               cy={y}
               r="4"
-              fill="#05070D"
-              stroke="#22E3FF"
+              fill="#140b1e"
+              stroke="#c06cff"
               strokeWidth="2"
             />
           );
@@ -134,9 +134,9 @@ export const HealthRadarVisual: React.FC<RadarProps> = ({ analytics, className =
               x={x}
               y={y + 4}
               textAnchor="middle"
-              fill="#8FA0BF"
+              fill="#c9a9ff"
               fontSize="10"
-              fontFamily="JetBrains Mono, monospace"
+              fontFamily="DM Mono, monospace"
               fontWeight="bold"
             >
               {m.label} ({m.value}%)

@@ -45,7 +45,7 @@ interface VaultProps {
   onNavigate: (tab: string) => void;
 }
 
-const CATEGORY_COLORS = ['#22E3FF', '#2F6BFF', '#8B5CF6', '#22C55E', '#F59E0B', '#FF4D6D'];
+const CATEGORY_COLORS = ['#c06cff', '#8a5cf5', '#b99aff', '#22C55E', '#F59E0B', '#FF4D6D'];
 
 function makeCustomFieldId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -351,7 +351,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
           <div className="flex items-center gap-2">
             <span
               className="w-3 h-3 rounded-full"
-              style={{ backgroundColor: activeVault?.color || '#2F6BFF' }}
+              style={{ backgroundColor: activeVault?.color || '#c06cff' }}
             />
             <h1 className="text-xl sm:text-2xl font-display font-bold text-white">
               {activeVault?.name || 'Vault'}

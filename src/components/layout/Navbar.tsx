@@ -140,7 +140,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <div
                     className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: activeVault.color || '#2F6BFF' }}
+                    style={{ backgroundColor: activeVault.color || '#c06cff' }}
                   />
                   <span className="font-semibold text-white truncate max-w-[120px]">
                     {activeVault.name}

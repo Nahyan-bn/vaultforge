@@ -5,68 +5,81 @@
 @layer base {
   :root {
     color-scheme: dark;
+    --vf-bg: #140b1e;
+    --vf-bg-secondary: #1c0f2b;
+    --vf-card: #241438;
+    --vf-elevated: #2d1946;
+    --vf-border: #3e2663;
+    --vf-border-hover: #7c4dff;
+    --vf-primary: #8a5cf5;
+    --vf-primary-hover: #a077ff;
+    --vf-orchid: #c06cff;
+    --vf-lavender: #b99aff;
+    --vf-text: #f3ebff;
+    --vf-muted: #c9a9ff;
+    --vf-faint: #8368ab;
   }
-  
+
   body {
-    background-color: #05070D;
-    color: #E8EEF9;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--vf-bg);
+    color: var(--vf-text);
+    font-family: 'DM Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   }
-  
+
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'DM Sans', 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
   }
 
   code, pre, .font-mono {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'DM Mono', 'JetBrains Mono', monospace;
   }
 }
 
-/* Custom Cyber Scrollbar */
+/* Custom Editorial Violet Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0B1220;
+  background: #140b1e;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1E2D4A;
+  background: #3e2663;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #2F6BFF;
+  background: #c06cff;
 }
 
-/* Glass & Glow utilities */
+/* Glass & Editorial Plum Surface utilities */
 .cyber-glass {
-  background: rgba(16, 26, 46, 0.75);
+  background: rgba(28, 15, 43, 0.8);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(34, 227, 255, 0.1);
+  border: 1px solid rgba(192, 108, 255, 0.22);
 }
 
 .cyber-panel {
-  background: #101A2E;
-  border: 1px solid #1E2D4A;
+  background: #241438;
+  border: 1px solid #3e2663;
 }
 
 .cyber-panel-elevated {
-  background: #16233D;
-  border: 1px solid #2E436D;
+  background: #2d1946;
+  border: 1px solid #7c4dff;
 }
 
 .cyber-glow-border {
-  box-shadow: 0 0 15px -3px rgba(34, 227, 255, 0.25), inset 0 0 15px -5px rgba(47, 107, 255, 0.15);
+  box-shadow: 0 0 18px -3px rgba(192, 108, 255, 0.28), inset 0 0 15px -5px rgba(138, 92, 245, 0.2);
 }
 
 .radar-grid {
-  background-image: 
-    radial-gradient(circle at center, transparent 0, transparent 40px, rgba(34, 227, 255, 0.08) 40px, rgba(34, 227, 255, 0.08) 41px, transparent 41px, transparent 80px, rgba(34, 227, 255, 0.08) 80px, rgba(34, 227, 255, 0.08) 81px, transparent 81px, transparent 120px, rgba(34, 227, 255, 0.08) 120px, rgba(34, 227, 255, 0.08) 121px, transparent 121px),
-    linear-gradient(to right, rgba(34, 227, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(34, 227, 255, 0.05) 1px, transparent 1px);
+  background-image:
+    radial-gradient(circle at center, transparent 0, transparent 40px, rgba(192, 108, 255, 0.12) 40px, rgba(192, 108, 255, 0.12) 41px, transparent 41px, transparent 80px, rgba(192, 108, 255, 0.1) 80px, rgba(192, 108, 255, 0.1) 81px, transparent 81px, transparent 120px, rgba(192, 108, 255, 0.08) 120px, rgba(192, 108, 255, 0.08) 121px, transparent 121px),
+    linear-gradient(to right, rgba(185, 154, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(185, 154, 255, 0.06) 1px, transparent 1px);
   background-size: 100% 100%, 20px 20px, 20px 20px;
 }

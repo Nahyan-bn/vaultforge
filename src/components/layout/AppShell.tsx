@@ -97,7 +97,9 @@ export const AppShell: React.FC<AppShellProps> = ({
     );
   }
 
-  const accentColor = preferences.accentColor || '#22E3FF';
+  const rawAccent = preferences.accentColor;
+  const accentColor =
+    !rawAccent || rawAccent === '#22E3FF' || rawAccent === '#2F6BFF' ? '#c06cff' : rawAccent;
 
   return (
     <div

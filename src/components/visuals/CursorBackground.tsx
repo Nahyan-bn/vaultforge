@@ -103,9 +103,9 @@ export const CursorBackground: React.FC<{ children?: React.ReactNode }> = ({ chi
         // Draw particle
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(34, 227, 255, ${p.alpha})`;
+        ctx.fillStyle = `rgba(192, 108, 255, ${p.alpha})`;
         ctx.shadowBlur = 6;
-        ctx.shadowColor = '#22E3FF';
+        ctx.shadowColor = '#c06cff';
         ctx.fill();
 
         // Draw network connections between nearby particles
@@ -121,7 +121,7 @@ export const CursorBackground: React.FC<{ children?: React.ReactNode }> = ({ chi
             ctx.beginPath();
             ctx.moveTo(p.x, p.y);
             ctx.lineTo(p2.x, p2.y);
-            ctx.strokeStyle = `rgba(47, 107, 255, ${lineAlpha})`;
+            ctx.strokeStyle = `rgba(138, 92, 245, ${lineAlpha})`;
             ctx.lineWidth = 0.8;
             ctx.stroke();
           }
@@ -142,16 +142,16 @@ export const CursorBackground: React.FC<{ children?: React.ReactNode }> = ({ chi
   }, []);
 
   return (
-    <div ref={containerRef} className="relative w-full min-h-screen overflow-hidden bg-[#040813]">
+    <div ref={containerRef} className="relative w-full min-h-screen overflow-hidden bg-[#140b1e]">
       {/* Dynamic Cursor Light Fields */}
       {isPointerDevice && (
         <div
           className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-500"
           style={{
             background: `
-              radial-gradient(750px circle at ${mousePos.current.x}px ${mousePos.current.y}px, rgba(34, 227, 255, 0.07), transparent 60%),
-              radial-gradient(900px circle at ${mousePos.current.x * 0.8}px ${mousePos.current.y * 0.8}px, rgba(47, 107, 255, 0.09), transparent 70%),
-              radial-gradient(1100px circle at ${mousePos.current.x * 1.2}px ${mousePos.current.y * 1.2}px, rgba(139, 92, 246, 0.05), transparent 80%)
+              radial-gradient(750px circle at ${mousePos.current.x}px ${mousePos.current.y}px, rgba(192, 108, 255, 0.08), transparent 60%),
+              radial-gradient(900px circle at ${mousePos.current.x * 0.8}px ${mousePos.current.y * 0.8}px, rgba(138, 92, 245, 0.09), transparent 70%),
+              radial-gradient(1100px circle at ${mousePos.current.x * 1.2}px ${mousePos.current.y * 1.2}px, rgba(185, 154, 255, 0.06), transparent 80%)
             `
           }}
         />

@@ -9,34 +9,35 @@ export default {
     extend: {
       colors: {
         cyber: {
-          bg: '#05070D',
-          bgSecondary: '#0B1220',
-          card: '#101A2E',
-          elevated: '#16233D',
-          border: '#1E2D4A',
-          borderHover: '#2E436D',
-          primary: '#2F6BFF',
-          primaryHover: '#4A7FFF',
-          cyan: '#22E3FF',
-          violet: '#8B5CF6',
+          bg: '#140b1e',
+          bgSecondary: '#1c0f2b',
+          card: '#241438',
+          elevated: '#2d1946',
+          border: '#3e2663',
+          borderHover: '#7c4dff',
+          primary: '#8a5cf5',
+          primaryHover: '#a077ff',
+          cyan: '#c06cff',
+          violet: '#b99aff',
           success: '#22C55E',
           warning: '#F59E0B',
           danger: '#FF4D6D',
-          text: '#E8EEF9',
-          muted: '#8FA0BF',
-          faint: '#475569'
+          text: '#f3ebff',
+          muted: '#c9a9ff',
+          faint: '#8368ab'
         }
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        display: ['Space Grotesk', 'sans-serif'],
-        mono: ['JetBrains Mono', 'Consolas', 'monospace']
+        sans: ['DM Sans', 'Inter', 'system-ui', 'sans-serif'],
+        display: ['DM Sans', 'Space Grotesk', 'sans-serif'],
+        serif: ['Playfair Display', 'Georgia', 'serif'],
+        mono: ['DM Mono', 'JetBrains Mono', 'Consolas', 'monospace']
       },
       boxShadow: {
-        'cyber-sm': '0 2px 8px -2px rgba(11, 18, 32, 0.7), 0 0 0 1px rgba(34, 227, 255, 0.08)',
-        'cyber': '0 8px 24px -4px rgba(5, 7, 13, 0.8), 0 0 0 1px rgba(47, 107, 255, 0.15)',
-        'cyber-glow': '0 0 25px -5px rgba(34, 227, 255, 0.25), 0 0 10px rgba(47, 107, 255, 0.2)',
-        'cyber-violet': '0 0 25px -5px rgba(139, 92, 246, 0.25)'
+        'cyber-sm': '0 2px 10px -2px rgba(20, 11, 30, 0.75), 0 0 0 1px rgba(192, 108, 255, 0.14)',
+        'cyber': '0 10px 28px -4px rgba(20, 11, 30, 0.85), 0 0 0 1px rgba(138, 92, 245, 0.24)',
+        'cyber-glow': '0 0 28px -4px rgba(192, 108, 255, 0.34), 0 0 12px rgba(138, 92, 245, 0.24)',
+        'cyber-violet': '0 0 28px -4px rgba(185, 154, 255, 0.28)'
       },
       animation: {
         'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
