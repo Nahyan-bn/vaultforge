@@ -77,7 +77,7 @@ export const VaultMechanism: React.FC<VaultMechanismProps> = ({
         })}
 
         {/* Counter-Clockwise Rotating Precision Ring */}
-        <g className="animate-spin-slow origin-center" style={{ animationDirection: 'reverse', animationDuration: '35s' }}>
+        <g className="animate-spin-slow origin-center vf-spin-35s-rev">
           <circle
             cx="200"
             cy="200"
@@ -100,7 +100,7 @@ export const VaultMechanism: React.FC<VaultMechanismProps> = ({
         </g>
 
         {/* Clockwise Interlocking Tumbler Ring */}
-        <g className="animate-spin-slow origin-center" style={{ animationDuration: '22s' }}>
+        <g className="animate-spin-slow origin-center vf-spin-22s">
           <circle
             cx="200"
             cy="200"

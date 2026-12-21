@@ -158,16 +158,7 @@ export const CursorBackground: React.FC<{ children?: React.ReactNode }> = ({ chi
       )}
 
       {/* Cyber Mesh Grid Overlay */}
-      <div
-        className="pointer-events-none fixed inset-0 z-0 opacity-25"
-        style={{
-          backgroundImage: `
-            linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-            linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px)
-          `,
-          backgroundSize: '48px 48px'
-        }}
-      />
+      <div className="cyber-mesh-grid pointer-events-none fixed inset-0 z-0 opacity-25" />
 
       {/* Interactive Network Particles Canvas */}
       <canvas

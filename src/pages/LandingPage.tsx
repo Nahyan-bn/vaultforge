@@ -356,14 +356,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 ZERO-KNOWLEDGE PASSWORD MANAGER · LOCAL-FIRST CRYPTO
               </p>
 
-              <h1
-                className="font-bold text-[#140b1e]"
-                style={{
-                  fontSize: 'clamp(48px, 7.2vw, 112px)',
-                  lineHeight: 0.87,
-                  letterSpacing: '-0.07em'
-                }}
-              >
+              <h1 className="vf-hero-title font-bold text-[#140b1e]">
                 Make your vault{' '}
                 <span className="block sm:inline">impossible to</span>{' '}
                 <em className="vf-serif-em text-[#f3ebff] block sm:inline">
@@ -426,10 +419,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             {[...HERO_MARQUEE_WORDS, ...HERO_MARQUEE_WORDS, ...HERO_MARQUEE_WORDS].map((item, idx) => (
               <span key={idx} className="inline-flex items-center">
                 <span
-                  className={`px-5 ${
+                  className={`vf-marquee-word px-5 ${
                     item.italic ? 'vf-serif-em text-[#f3ebff]' : 'font-bold tracking-[-0.05em]'
                   }`}
-                  style={{ fontSize: 'clamp(22px, 2.7vw, 36px)' }}
                 >
                   {item.text}
                 </span>
@@ -448,14 +440,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
           <div className="vf-eyebrow text-[#8a5cf5] self-start pt-2">THE FOUNDATION</div>
 
           <div className="space-y-8">
-            <h2
-              className="font-bold text-[#c9a9ff]"
-              style={{
-                fontSize: 'clamp(40px, 5.8vw, 86px)',
-                lineHeight: 0.92,
-                letterSpacing: '-0.07em'
-              }}
-            >
+            <h2 className="vf-foundation-title font-bold text-[#c9a9ff]">
               Security that has to{' '}
               <em className="vf-serif-em text-[#c06cff]">earn its keep.</em>
             </h2>
@@ -489,14 +474,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.15fr_repeat(4,1fr)] border-t border-[#a586ff]/30">
             <div className="py-8 lg:pr-8 space-y-4">
               <div className="vf-eyebrow text-[#8a5cf5]">[ VERIFIED SPEC ]</div>
-              <h2
-                className="font-bold text-[#f3ebff]"
-                style={{
-                  fontSize: 'clamp(34px, 3.8vw, 54px)',
-                  lineHeight: 0.9,
-                  letterSpacing: '-0.065em'
-                }}
-              >
+              <h2 className="vf-proof-title font-bold text-[#f3ebff]">
                 Numbers you can check.
               </h2>
               <p className="text-[15px] text-[#c9a9ff]/75 leading-relaxed">
@@ -526,14 +504,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 key={idx}
                 className="py-8 sm:pl-6 lg:px-6 border-t sm:border-t-0 lg:border-l border-[#a586ff]/30 space-y-3"
               >
-                <strong
-                  className="block font-bold text-[#b99aff]"
-                  style={{
-                    fontSize: 'clamp(28px, 3.3vw, 46px)',
-                    lineHeight: 1,
-                    letterSpacing: '-0.055em'
-                  }}
-                >
+                <strong className="vf-proof-stat block font-bold text-[#b99aff]">
                   {col.stat}
                 </strong>
                 <p className="text-[15px] text-[#c9a9ff]/75 leading-relaxed">{col.desc}</p>
@@ -552,26 +523,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         className="vf-studio-bg min-h-[680px] py-24 md:py-28 flex items-center border-y border-[#7c4dff]/30"
       >
         <div className="vf-studio-ring hidden lg:block" aria-hidden="true" />
-        <div
-          className="absolute inset-0 pointer-events-none opacity-25"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, rgba(255,178,122,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,178,122,0.08) 1px, transparent 1px)',
-            backgroundSize: '48px 48px'
-          }}
-        />
+        <div className="vf-studio-grid absolute inset-0 pointer-events-none opacity-25" />
 
         <div className="vf-shell grid grid-cols-1 lg:grid-cols-[0.8fr_1.2fr] gap-12 items-center">
           <div className="space-y-6">
             <div className="vf-eyebrow text-[#ffb27a]">[ WHAT IT DOES ]</div>
-            <h2
-              className="font-bold text-[#f3ebff]"
-              style={{
-                fontSize: 'clamp(42px, 5.2vw, 76px)',
-                lineHeight: 0.9,
-                letterSpacing: '-0.065em'
-              }}
-            >
+            <h2 className="vf-cap-title font-bold text-[#f3ebff]">
               Eight layers. One goal: zero leaks.
             </h2>
 
@@ -617,14 +574,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                   style={{
                     opacity,
                     transform: `scale(${scale})`,
-                    filter: blur > 0 ? `blur(${blur}px)` : 'none',
-                    transformOrigin: 'left center'
+                    filter: blur > 0 ? `blur(${blur}px)` : 'none'
                   }}
                 >
-                  <span
-                    className="font-bold tracking-[-0.045em]"
-                    style={{ fontSize: 'clamp(24px, 3vw, 42px)', lineHeight: 1.08 }}
-                  >
+                  <span className="vf-wheel-label font-bold tracking-[-0.045em]">
                     {cap.title}
                   </span>
                   <span className="vf-eyebrow text-[#b99aff] shrink-0 hidden sm:inline">
@@ -644,14 +597,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         <div className="vf-shell">
           <div className="grid grid-cols-1 lg:grid-cols-[0.75fr_1.25fr] gap-8 pb-20 border-b border-[#7c4dff]/25">
             <div className="vf-eyebrow text-[#8a5cf5] pt-2">[ HOW IT WORKS ]</div>
-            <h2
-              className="font-bold text-[#c9a9ff]"
-              style={{
-                fontSize: 'clamp(44px, 5.4vw, 78px)',
-                lineHeight: 0.9,
-                letterSpacing: '-0.065em'
-              }}
-            >
+            <h2 className="vf-process-title font-bold text-[#c9a9ff]">
               Seal locally first.{' '}
               <em className="vf-serif-em text-[#f3ebff]">Sync only ciphertext.</em>
             </h2>
@@ -692,14 +638,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               const copyBlock = (
                 <div className="space-y-4">
                   <div className="vf-eyebrow text-[#c06cff]">{stage.tag}</div>
-                  <h3
-                    className="font-bold text-[#f3ebff]"
-                    style={{
-                      fontSize: 'clamp(36px, 4.4vw, 62px)',
-                      lineHeight: 0.94,
-                      letterSpacing: '-0.06em'
-                    }}
-                  >
+                  <h3 className="vf-stage-title font-bold text-[#f3ebff]">
                     {stage.title}
                   </h3>
                   <p className="text-[18px] leading-relaxed text-[#c9a9ff]/85 max-w-lg">
@@ -711,14 +650,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               const visualBlock = (
                 <div className="flex items-center justify-center">
                   <div className="vf-float-slow w-full max-w-[350px] rounded-3xl bg-[#1c0f2b] border border-[#7c4dff]/35 flex flex-col items-center justify-center p-6 relative overflow-hidden shadow-cyber">
-                    <div
-                      className="absolute inset-0 opacity-20"
-                      style={{
-                        backgroundImage:
-                          'radial-gradient(circle, #c06cff 1px, transparent 1.5px)',
-                        backgroundSize: '18px 18px'
-                      }}
-                    />
+                    <div className="vf-stage-dot-grid absolute inset-0 opacity-20" />
                     {stage.artwork}
                   </div>
                 </div>
@@ -767,14 +699,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
       <section id="architecture" className="vf-halftone bg-[#8a5cf5] text-[#140b1e] py-20 md:py-28">
         <div className="vf-shell space-y-4 pb-12">
           <div className="vf-eyebrow text-[#140b1e]/85">[ PROVEN STANDARDS ]</div>
-          <h2
-            className="font-bold text-[#140b1e]"
-            style={{
-              fontSize: 'clamp(42px, 5.4vw, 74px)',
-              lineHeight: 0.9,
-              letterSpacing: '-0.065em'
-            }}
-          >
+          <h2 className="vf-arch-title font-bold text-[#140b1e]">
             Primitives built to hold under inspection.
           </h2>
           <p className="text-[18px] text-[#140b1e]/85 max-w-2xl">
@@ -813,17 +738,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
           <div className="vf-marquee-track">
             {Array.from({ length: 8 }).map((_, idx) => (
               <span key={idx} className="inline-flex items-center">
-                <span
-                  className="vf-serif-em px-5"
-                  style={{ fontSize: 'clamp(22px, 2.6vw, 34px)' }}
-                >
+                <span className="vf-ribbon-word vf-serif-em px-5">
                   Zero server keys
                 </span>
                 <span className="text-[#8a5cf5] px-1">✦</span>
-                <span
-                  className="font-bold tracking-[-0.05em] px-5"
-                  style={{ fontSize: 'clamp(22px, 2.6vw, 34px)' }}
-                >
+                <span className="vf-ribbon-word font-bold tracking-[-0.05em] px-5">
                   Built to resist leaks
                 </span>
                 <span className="text-[#8a5cf5] px-1">✦</span>
@@ -835,14 +754,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         <div className="vf-shell space-y-16">
           <div className="space-y-5 max-w-5xl">
             <div className="vf-eyebrow text-[#140b1e]/85">[ WHY VAULTFORGE ]</div>
-            <p
-              className="font-bold text-[#140b1e]"
-              style={{
-                fontSize: 'clamp(46px, 6.8vw, 104px)',
-                lineHeight: 0.94,
-                letterSpacing: '-0.07em'
-              }}
-            >
+            <p className="vf-statement-title font-bold text-[#140b1e]">
               Fewer compromises. Less <em className="vf-serif-em">guesswork.</em> Sovereign security.
             </p>
           </div>
@@ -879,14 +791,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
           <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_0.75fr] gap-12 items-end pb-16">
             <div className="space-y-7">
               <div className="vf-eyebrow text-[#8a5cf5]">[ READY WHEN YOU ARE ]</div>
-              <h2
-                className="font-bold text-[#c9a9ff]"
-                style={{
-                  fontSize: 'clamp(52px, 7.6vw, 108px)',
-                  lineHeight: 0.86,
-                  letterSpacing: '-0.07em'
-                }}
-              >
+              <h2 className="vf-footer-title font-bold text-[#c9a9ff]">
                 Take back your{' '}
                 <em className="vf-serif-em text-[#b99aff] block sm:inline">credentials.</em>
               </h2>

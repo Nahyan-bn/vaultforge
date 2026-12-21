@@ -131,10 +131,9 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
       ref={containerRef}
       className={`relative w-full transition-all duration-700 flex items-center justify-center ${
         isEnteringLogin
-          ? 'fixed inset-0 z-50 bg-[#140b1e]/95 backdrop-blur-xl p-4 sm:p-8'
-          : 'h-[470px] sm:h-[520px] lg:h-[560px]'
+          ? 'vf-perspective-login fixed inset-0 z-50 bg-[#140b1e]/95 backdrop-blur-xl p-4 sm:p-8'
+          : 'vf-perspective-hero h-[470px] sm:h-[520px] lg:h-[560px]'
       }`}
-      style={{ perspective: isEnteringLogin ? 1800 : 1300 }}
     >
       {/* Ambient Orchid/Violet Glow Behind Laptop */}
       <div
@@ -186,10 +185,7 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
               className="hidden sm:block absolute right-2 lg:right-4 top-6 sm:top-10 z-20 p-4 rounded-2xl bg-[#140b1e]/95 backdrop-blur-md border-2 border-[#b99aff]/45 shadow-[0_14px_30px_rgba(20,11,30,0.45)] font-mono pointer-events-none text-center"
             >
               <div className="relative w-12 h-12 mx-auto mb-2 flex items-center justify-center">
-                <div
-                  className="absolute inset-0 rounded-full border border-dashed border-[#c06cff]/65 animate-spin"
-                  style={{ animationDuration: '9s' }}
-                />
+                <div className="vf-spin-9s absolute inset-0 rounded-full border border-dashed border-[#c06cff]/65 animate-spin" />
                 <Key className="w-6 h-6 text-[#b99aff] animate-pulse" />
               </div>
               <div className="text-[10px] font-bold text-[#f3ebff] uppercase tracking-wider">
@@ -308,13 +304,7 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
           {/* HERO LAPTOP DISPLAY (Before Click) */}
           {!isEnteringLogin && (
             <div className="p-4 sm:p-6 h-[calc(100%-28px)] flex flex-col justify-between font-mono select-none relative overflow-hidden bg-gradient-to-b from-[#1c0f2b] via-[#140b1e] to-[#0e0716]">
-              <div
-                className="absolute inset-0 opacity-20 pointer-events-none"
-                style={{
-                  backgroundImage: 'radial-gradient(#c06cff 1px, transparent 1px)',
-                  backgroundSize: '16px 16px'
-                }}
-              />
+              <div className="vf-laptop-dot-grid absolute inset-0 opacity-20 pointer-events-none" />
 
               <div className="flex items-center justify-between text-[11px] border-b border-[#3e2663] pb-2 relative z-10">
                 <div className="flex items-center gap-2">
