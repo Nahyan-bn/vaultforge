@@ -103,11 +103,11 @@ Use placeholder test accounts (`user@example.com` = `00000000-0000-0000-0000-000
    ```bash
    npm run build
    ```
-3. Unit & integration tests (`src/test/crypto_core.test.ts`, `src/test/vault_workflow.test.ts`, `src/test/phase3_cloud_sync.test.ts`):
+3. Unit & integration tests (`src/test/crypto_core.test.ts`, `src/test/breach_check.test.ts`, `src/test/backup_hardening.test.ts`, `src/test/vault_workflow.test.ts`, `src/test/phase3_cloud_sync.test.ts`):
    ```bash
    npx vitest run
    ```
-   *(Note: Backward-compatibility fixtures in `src/test/fixtures/pre_phase2_compat.json` use **throwaway test credentials** only—never production data.)*
+   *(Note: Backward-compatibility fixtures in `src/test/fixtures/pre_phase2_compat.json` use **throwaway test credentials** only—never production data. Backup hardening tests verify pre-parse/KDF bounds, `__proto__` rejection, worker deduplication, `{ imported, skipped, invalid }` accounting, atomic zero-partial-write snapshots, and CSV `=`, `+`, `-`, `@` escaping; breach tests use mocked `fetch` without live network calls.)*
 4. Secret scan confirming zero `service_role` strings in `src/` and `dist/`:
    ```bash
    git grep -n "service_role\|SUPABASE_SERVICE_ROLE_KEY" -- src/
