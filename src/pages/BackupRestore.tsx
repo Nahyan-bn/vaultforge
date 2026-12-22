@@ -124,8 +124,8 @@ export const BackupRestore: React.FC = () => {
   return (
     <div className="space-y-8 font-mono">
       <div>
-        <h1 className="text-2xl font-display font-bold text-white flex items-center gap-2">
-          <Download className="w-6 h-6 text-cyber-cyan" />
+        <h1 className="text-2xl font-display font-bold text-cyber-text flex items-center gap-2">
+          <Download className="w-6 h-6 text-cyber-accent" />
           <span>Backup & Encrypted Import</span>
         </h1>
         <p className="text-xs text-cyber-muted mt-0.5">
@@ -136,9 +136,9 @@ export const BackupRestore: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-border space-y-4 flex flex-col justify-between">
           <div className="space-y-3">
-            <div className="flex items-center gap-2 text-cyber-cyan">
+            <div className="flex items-center gap-2 text-cyber-accent">
               <Shield className="w-5 h-5" />
-              <h2 className="text-base font-display font-bold text-white">
+              <h2 className="text-base font-display font-bold text-cyber-text">
                 Export Encrypted .vfvault Package
               </h2>
             </div>
@@ -150,7 +150,7 @@ export const BackupRestore: React.FC = () => {
           <button
             type="button"
             onClick={() => void handleExportEncryptedBackup()}
-            className="w-full py-3 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover text-white text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-cyber-sm"
+            className="w-full py-3 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep text-cyber-bg text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-cyber-sm"
           >
             <Download className="w-4 h-4" />
             <span>Download Encrypted .vfvault</span>
@@ -159,9 +159,9 @@ export const BackupRestore: React.FC = () => {
 
         <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-border space-y-4">
           <div className="space-y-3">
-            <div className="flex items-center gap-2 text-cyber-violet">
+            <div className="flex items-center gap-2 text-cyber-accentLight">
               <Upload className="w-5 h-5" />
-              <h2 className="text-base font-display font-bold text-white">
+              <h2 className="text-base font-display font-bold text-cyber-text">
                 Import Encrypted .vfvault Backup
               </h2>
             </div>
@@ -179,14 +179,14 @@ export const BackupRestore: React.FC = () => {
 
           {parsedBackup && (
             <form onSubmit={handleImportSubmit} className="space-y-3 pt-2 border-t border-cyber-border/60 text-xs">
-              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-cyber-bg border border-cyber-border">
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-cyber-bg border border-cyber-borderInput">
                 <button
                   type="button"
                   onClick={() => setImportAuthMode('password')}
                   className={`py-1.5 rounded-lg font-bold flex items-center justify-center gap-1.5 ${
                     importAuthMode === 'password'
-                      ? 'bg-cyber-card text-cyber-cyan'
-                      : 'text-cyber-muted hover:text-white'
+                      ? 'bg-cyber-card text-cyber-accentLight'
+                      : 'text-cyber-muted hover:text-cyber-text'
                   }`}
                 >
                   <Key className="w-3.5 h-3.5" />
@@ -198,7 +198,7 @@ export const BackupRestore: React.FC = () => {
                   className={`py-1.5 rounded-lg font-bold flex items-center justify-center gap-1.5 ${
                     importAuthMode === 'recovery'
                       ? 'bg-cyber-card text-cyber-warning'
-                      : 'text-cyber-muted hover:text-white'
+                      : 'text-cyber-muted hover:text-cyber-text'
                   }`}
                 >
                   <LifeBuoy className="w-3.5 h-3.5" />
@@ -213,7 +213,7 @@ export const BackupRestore: React.FC = () => {
                   onChange={(e) => setBackupPassword(e.target.value)}
                   placeholder="Enter backup Master Password..."
                   required
-                  className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs"
+                  className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint text-xs"
                 />
               ) : (
                 <textarea
@@ -222,14 +222,14 @@ export const BackupRestore: React.FC = () => {
                   placeholder="Paste backup 256-bit Recovery Key..."
                   rows={2}
                   required
-                  className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs resize-none"
+                  className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint text-xs resize-none"
                 />
               )}
 
               <button
                 type="submit"
                 disabled={isImporting}
-                className="w-full py-2.5 rounded-xl bg-cyber-violet hover:bg-cyber-violet/90 disabled:opacity-50 text-white font-bold text-xs flex items-center justify-center gap-2"
+                className="w-full py-2.5 rounded-xl bg-cyber-accentLight hover:bg-cyber-accent active:bg-cyber-accentDeep disabled:opacity-45 disabled:cursor-not-allowed text-cyber-bg font-bold text-xs flex items-center justify-center gap-2"
               >
                 <Upload className="w-4 h-4" />
                 <span>{isImporting ? 'Decrypting & Re-Sealing...' : 'Decrypt & Import Items'}</span>
@@ -258,7 +258,7 @@ export const BackupRestore: React.FC = () => {
       <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-danger/30 space-y-4 text-xs">
         <div className="flex items-center gap-2 text-cyber-danger">
           <AlertTriangle className="w-5 h-5" />
-          <h2 className="font-display font-bold text-base text-white">
+          <h2 className="font-display font-bold text-base text-cyber-text">
             Unencrypted Plaintext CSV Export (Security Risk)
           </h2>
         </div>
@@ -271,9 +271,9 @@ export const BackupRestore: React.FC = () => {
             type="checkbox"
             checked={csvWarningConfirmed}
             onChange={(e) => setCsvWarningConfirmed(e.target.checked)}
-            className="w-4 h-4 rounded text-cyber-danger bg-cyber-bg border-cyber-border focus:ring-0"
+            className="w-4 h-4 rounded text-cyber-danger bg-cyber-bg border-cyber-borderInput focus:ring-0"
           />
-          <span className="text-white text-xs font-sans">
+          <span className="text-cyber-text text-xs font-sans">
             I understand that exporting plaintext CSV removes all encryption.
           </span>
         </label>
@@ -282,7 +282,7 @@ export const BackupRestore: React.FC = () => {
           type="button"
           onClick={handleExportPlaintextCsv}
           disabled={!csvWarningConfirmed}
-          className="px-5 py-2.5 rounded-xl bg-cyber-danger/20 hover:bg-cyber-danger disabled:opacity-40 text-cyber-danger hover:text-white border border-cyber-danger/40 text-xs font-bold transition-all flex items-center gap-2"
+          className="px-5 py-2.5 rounded-xl bg-cyber-danger/20 hover:bg-cyber-danger disabled:opacity-45 disabled:cursor-not-allowed text-cyber-danger hover:text-cyber-bg border border-cyber-danger/40 text-xs font-bold transition-all flex items-center gap-2"
         >
           <FileText className="w-4 h-4" />
           <span>Export Plaintext CSV</span>

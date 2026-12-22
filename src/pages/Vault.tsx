@@ -45,7 +45,7 @@ interface VaultProps {
   onNavigate: (tab: string) => void;
 }
 
-const CATEGORY_COLORS = ['#c06cff', '#8a5cf5', '#b99aff', '#22C55E', '#F59E0B', '#FF4D6D'];
+const CATEGORY_COLORS = ['#D4AF37', '#F2D272', '#B8922B', '#A1A9B8', '#22C55E', '#FB923C', '#FF637E'];
 
 function makeCustomFieldId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -351,12 +351,12 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
           <div className="flex items-center gap-2">
             <span
               className="w-3 h-3 rounded-full"
-              style={{ backgroundColor: activeVault?.color || '#c06cff' }}
+              style={{ backgroundColor: activeVault?.color || '#D4AF37' }}
             />
-            <h1 className="text-xl sm:text-2xl font-display font-bold text-white">
+            <h1 className="text-xl sm:text-2xl font-display font-bold text-cyber-text">
               {activeVault?.name || 'Vault'}
             </h1>
-            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-cyber-primary/20 text-cyber-cyan border border-cyber-primary/30">
+            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-cyber-primary/20 text-cyber-accentLight border border-cyber-primary/30">
               {activeRecords.length} items
             </span>
           </div>
@@ -368,16 +368,16 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono text-xs">
           <div className="px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border">
             <span className="text-[10px] text-cyber-muted block">Health Score</span>
-            <span className="text-sm font-bold text-cyber-cyan">{analytics.securityScore}/100</span>
+            <span className="text-sm font-bold text-cyber-accentLight">{analytics.securityScore}/100</span>
           </div>
           <div className="px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border">
             <span className="text-[10px] text-cyber-muted block">Logins</span>
-            <span className="text-sm font-bold text-white">{analytics.loginCount}</span>
+            <span className="text-sm font-bold text-cyber-text">{analytics.loginCount}</span>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('health')}
-            className="px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border hover:border-cyber-warning/50 text-left transition-colors"
+            className="px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-borderInput hover:border-cyber-warning/70 text-left transition-colors"
           >
             <span className="text-[10px] text-cyber-muted block">Issues</span>
             <span className={`text-sm font-bold ${analytics.issues.length > 0 ? 'text-cyber-warning' : 'text-cyber-success'}`}>
@@ -386,7 +386,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
           </button>
           <div className="px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border">
             <span className="text-[10px] text-cyber-muted block">Categories</span>
-            <span className="text-sm font-bold text-white">{categories.length}</span>
+            <span className="text-sm font-bold text-cyber-text">{categories.length}</span>
           </div>
         </div>
       </div>
@@ -401,11 +401,11 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
             </div>
           )}
 
-          <div className="flex items-center rounded-lg bg-cyber-card border border-cyber-border p-0.5">
+          <div className="flex items-center rounded-lg bg-cyber-card border border-cyber-borderInput p-0.5">
             <button
               type="button"
               onClick={() => setViewMode('master-detail')}
-              className={`p-1.5 rounded ${viewMode === 'master-detail' ? 'bg-cyber-primary text-white' : 'text-cyber-muted hover:text-white'}`}
+              className={`p-1.5 rounded ${viewMode === 'master-detail' ? 'bg-cyber-primary text-cyber-bg' : 'text-cyber-muted hover:text-cyber-text'}`}
               title="Master-Detail View"
             >
               <LayoutList className="w-4 h-4" />
@@ -413,7 +413,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
             <button
               type="button"
               onClick={() => setViewMode('grid')}
-              className={`p-1.5 rounded ${viewMode === 'grid' ? 'bg-cyber-primary text-white' : 'text-cyber-muted hover:text-white'}`}
+              className={`p-1.5 rounded ${viewMode === 'grid' ? 'bg-cyber-primary text-cyber-bg' : 'text-cyber-muted hover:text-cyber-text'}`}
               title="Grid View"
             >
               <LayoutGrid className="w-4 h-4" />
@@ -426,7 +426,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
             className={`px-3 py-1.5 rounded-lg border text-xs font-mono flex items-center gap-1.5 transition-colors ${
               onlyFavorites
                 ? 'bg-cyber-warning/20 border-cyber-warning text-cyber-warning font-bold'
-                : 'bg-cyber-card border-cyber-border text-cyber-muted hover:text-white'
+                : 'bg-cyber-card border-cyber-borderInput text-cyber-muted hover:text-cyber-text'
             }`}
           >
             <Star className={`w-3.5 h-3.5 ${onlyFavorites ? 'fill-cyber-warning text-cyber-warning' : ''}`} />
@@ -439,7 +439,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
             className={`px-3 py-1.5 rounded-lg border text-xs font-mono flex items-center gap-1.5 transition-colors ${
               showTrash
                 ? 'bg-cyber-danger/20 border-cyber-danger text-cyber-danger'
-                : 'bg-cyber-card border-cyber-border text-cyber-muted hover:text-white'
+                : 'bg-cyber-card border-cyber-borderInput text-cyber-muted hover:text-cyber-text'
             }`}
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -449,7 +449,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
           <button
             type="button"
             onClick={() => setShowCategoryManager(true)}
-            className="px-3 py-1.5 rounded-lg border bg-cyber-card border-cyber-border text-cyber-muted hover:text-cyber-cyan text-xs font-mono flex items-center gap-1.5 transition-colors"
+            className="px-3 py-1.5 rounded-lg border bg-cyber-card border-cyber-borderInput text-cyber-muted hover:text-cyber-accentLight text-xs font-mono flex items-center gap-1.5 transition-colors"
           >
             <Tag className="w-3.5 h-3.5" />
             <span>Categories</span>
@@ -462,7 +462,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
             resetForm();
             setIsCreating(true);
           }}
-          className="px-4 py-2 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover text-white text-xs font-mono font-bold transition-all flex items-center gap-1.5 shadow-cyber-sm self-start md:self-auto"
+          className="px-4 py-2 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep text-cyber-bg text-xs font-mono font-bold transition-all flex items-center gap-1.5 shadow-cyber-sm self-start md:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>Add Item</span>
@@ -478,7 +478,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by title, username, category, custom field..."
-            className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-cyber-card border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs"
+            className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-cyber-card border border-cyber-borderInput focus:border-cyber-accent focus:outline-none text-cyber-text placeholder:text-cyber-faint text-xs"
           />
         </div>
 
@@ -486,7 +486,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
           <select
             value={selectedType}
             onChange={(e) => setSelectedType(e.target.value)}
-            className="w-full px-3 py-2.5 rounded-xl bg-cyber-card border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs"
+            className="w-full px-3 py-2.5 rounded-xl bg-cyber-card border border-cyber-borderInput focus:border-cyber-accent focus:outline-none text-cyber-text text-xs"
           >
             <option value="ALL">All Types</option>
             <option value="login">Logins</option>
@@ -500,7 +500,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
           <select
             value={selectedCategoryId}
             onChange={(e) => setSelectedCategoryId(e.target.value)}
-            className="w-full px-3 py-2.5 rounded-xl bg-cyber-card border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs"
+            className="w-full px-3 py-2.5 rounded-xl bg-cyber-card border border-cyber-borderInput focus:border-cyber-accent focus:outline-none text-cyber-text text-xs"
           >
             <option value="ALL">All Categories</option>
             <option value="UNCATEGORIZED">Uncategorized</option>
@@ -517,14 +517,14 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
       {isCreating || isEditing ? (
         <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-cyan/30 shadow-cyber">
           <div className="flex items-center justify-between pb-4 border-b border-cyber-border mb-6">
-            <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">
-              <Plus className="w-5 h-5 text-cyber-cyan" />
+            <h2 className="text-xl font-display font-bold text-cyber-text flex items-center gap-2">
+              <Plus className="w-5 h-5 text-cyber-accent" />
               <span>{isEditing ? 'Edit Item' : 'Create Encrypted Item'}</span>
             </h2>
             <button
               type="button"
               onClick={resetForm}
-              className="text-xs font-mono text-cyber-muted hover:text-white"
+              className="text-xs font-mono text-cyber-muted hover:text-cyber-text"
             >
               Cancel
             </button>
@@ -558,8 +558,8 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                         onClick={() => setFormType(t.id as RecordType)}
                         className={`p-3 rounded-xl border flex items-center gap-2 transition-colors ${
                           formType === t.id
-                            ? 'bg-cyber-primary/20 border-cyber-primary text-cyber-cyan font-bold'
-                            : 'bg-cyber-bg border-cyber-border text-cyber-muted hover:text-white'
+                            ? 'bg-cyber-primary/20 border-cyber-primary text-cyber-accentLight font-bold'
+                            : 'bg-cyber-bg border-cyber-borderInput text-cyber-muted hover:text-cyber-text'
                         }`}
                       >
                         <Icon className="w-4 h-4 shrink-0" />
@@ -582,7 +582,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                   onChange={(e) => setFormTitle(e.target.value)}
                   placeholder="Item title"
                   required
-                  className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs font-mono"
+                  className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput focus:border-cyber-accent focus:outline-none text-cyber-text text-xs font-mono"
                 />
               </div>
 
@@ -594,7 +594,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                   <button
                     type="button"
                     onClick={() => setShowCategoryManager(true)}
-                    className="text-[11px] font-mono text-cyber-cyan hover:underline"
+                    className="text-[11px] font-mono text-cyber-accentLight hover:underline"
                   >
                     Manage Categories
                   </button>
@@ -602,7 +602,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                 <select
                   value={formCategoryId}
                   onChange={(e) => setFormCategoryId(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs font-mono"
+                  className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput focus:border-cyber-accent focus:outline-none text-cyber-text text-xs font-mono"
                 >
                   <option value="">Uncategorized</option>
                   {categories.map((c) => (
@@ -626,7 +626,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                       value={formUsername}
                       onChange={(e) => setFormUsername(e.target.value)}
                       placeholder="Username or email"
-                      className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs font-mono"
+                      className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput focus:border-cyber-accent focus:outline-none text-cyber-text placeholder:text-cyber-faint text-xs font-mono"
                     />
                   </div>
 
@@ -641,7 +641,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                           const res = await cryptoBridge.generatePassword(24);
                           setFormPassword(res.password);
                         }}
-                        className="text-[11px] font-mono text-cyber-cyan hover:underline flex items-center gap-1"
+                        className="text-[11px] font-mono text-cyber-accentLight hover:underline flex items-center gap-1"
                       >
                         <RefreshCw className="w-3 h-3" />
                         <span>Generate</span>
@@ -652,7 +652,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                       value={formPassword}
                       onChange={(e) => setFormPassword(e.target.value)}
                       placeholder="Credential password"
-                      className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs font-mono"
+                      className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput focus:border-cyber-accent focus:outline-none text-cyber-text placeholder:text-cyber-faint text-xs font-mono"
                     />
                   </div>
                 </div>
@@ -666,7 +666,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                     value={formWebsite}
                     onChange={(e) => setFormWebsite(e.target.value)}
                     placeholder="https://..."
-                    className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border focus:border-cyber-cyan focus:outline-none text-white text-xs font-mono"
+                    className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput focus:border-cyber-accent focus:outline-none text-cyber-text placeholder:text-cyber-faint text-xs font-mono"
                   />
                 </div>
               </div>
@@ -683,7 +683,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                       type="text"
                       value={formCardholder}
                       onChange={(e) => setFormCardholder(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
+                      className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text text-xs font-mono"
                     />
                   </div>
                   <div>
@@ -694,7 +694,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                       type="text"
                       value={formCardNumber}
                       onChange={(e) => setFormCardNumber(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
+                      className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text text-xs font-mono"
                     />
                   </div>
                 </div>
@@ -704,14 +704,14 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                     value={formCardExpiryM}
                     onChange={(e) => setFormCardExpiryM(e.target.value)}
                     placeholder="MM"
-                    className="px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
+                    className="px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint text-xs font-mono"
                   />
                   <input
                     type="text"
                     value={formCardExpiryY}
                     onChange={(e) => setFormCardExpiryY(e.target.value)}
                     placeholder="YYYY"
-                    className="px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
+                    className="px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint text-xs font-mono"
                   />
                   <input
                     type="password"
@@ -719,7 +719,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                     onChange={(e) => setFormCvv(e.target.value)}
                     placeholder="CVV"
                     maxLength={4}
-                    className="px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
+                    className="px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint text-xs font-mono"
                   />
                 </div>
               </div>
@@ -734,7 +734,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                   value={formContent}
                   onChange={(e) => setFormContent(e.target.value)}
                   rows={5}
-                  className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
+                  className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text text-xs font-mono"
                 />
               </div>
             )}
@@ -749,7 +749,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                     type="text"
                     value={formApiService}
                     onChange={(e) => setFormApiService(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
+                    className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text text-xs font-mono"
                   />
                 </div>
                 <div>
@@ -760,7 +760,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                     type="text"
                     value={formApiKey}
                     onChange={(e) => setFormApiKey(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
+                    className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text text-xs font-mono"
                   />
                 </div>
               </div>
@@ -775,7 +775,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={handleAddCustomField}
-                  className="text-xs font-mono text-cyber-cyan hover:underline flex items-center gap-1"
+                  className="text-xs font-mono text-cyber-accentLight hover:underline flex items-center gap-1"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add Field</span>
@@ -789,21 +789,21 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                     value={cf.label}
                     onChange={(e) => handleUpdateCustomField(cf.id, { label: e.target.value })}
                     placeholder="Field label"
-                    className="sm:col-span-4 px-3 py-2 rounded-lg bg-cyber-bg border border-cyber-border text-white"
+                    className="sm:col-span-4 px-3 py-2 rounded-lg bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint"
                   />
                   <input
                     type={cf.isSensitive ? 'password' : 'text'}
                     value={cf.value}
                     onChange={(e) => handleUpdateCustomField(cf.id, { value: e.target.value })}
                     placeholder="Value"
-                    className="sm:col-span-5 px-3 py-2 rounded-lg bg-cyber-bg border border-cyber-border text-white"
+                    className="sm:col-span-5 px-3 py-2 rounded-lg bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint"
                   />
                   <label className="sm:col-span-2 flex items-center gap-1.5 text-[11px] text-cyber-muted cursor-pointer">
                     <input
                       type="checkbox"
                       checked={cf.isSensitive}
                       onChange={(e) => handleUpdateCustomField(cf.id, { isSensitive: e.target.checked })}
-                      className="w-3.5 h-3.5 rounded bg-cyber-bg border-cyber-border"
+                      className="w-3.5 h-3.5 rounded bg-cyber-bg border-cyber-borderInput"
                     />
                     <span>Secret</span>
                   </label>
@@ -827,7 +827,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                 value={formNotes}
                 onChange={(e) => setFormNotes(e.target.value)}
                 rows={2}
-                className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs font-mono"
+                className="w-full px-4 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text text-xs font-mono"
               />
             </div>
 
@@ -835,13 +835,13 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 onClick={resetForm}
-                className="px-4 py-2 rounded-xl border border-cyber-border text-cyber-muted hover:text-white font-mono text-xs"
+                className="px-4 py-2 rounded-xl border border-cyber-borderInput text-cyber-muted hover:text-cyber-text font-mono text-xs"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-6 py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover text-white font-mono text-xs font-bold transition-all shadow-cyber-sm"
+                className="px-6 py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep text-cyber-bg font-mono text-xs font-bold transition-all shadow-cyber-sm"
               >
                 {isEditing ? 'Save Changes' : 'Seal & Encrypt Item'}
               </button>
@@ -851,9 +851,9 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
       ) : activeRecords.length === 0 && !showTrash ? (
         /* Genuine Empty State */
         <div className="p-12 rounded-2xl bg-cyber-card border border-cyber-border text-center space-y-4 font-mono">
-          <ShieldCheck className="w-12 h-12 text-cyber-cyan mx-auto opacity-80" />
+          <ShieldCheck className="w-12 h-12 text-cyber-accent mx-auto opacity-85" />
           <div className="space-y-1">
-            <h2 className="text-lg font-display font-bold text-white">Your Vault Is Empty</h2>
+            <h2 className="text-lg font-display font-bold text-cyber-text">Your Vault Is Empty</h2>
             <p className="text-xs text-cyber-muted max-w-md mx-auto">
               Add your first encrypted credential, secure note, payment card, or API key, or import an existing `.vfvault` backup.
             </p>
@@ -865,7 +865,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                 resetForm();
                 setIsCreating(true);
               }}
-              className="px-5 py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover text-white text-xs font-bold flex items-center gap-2"
+              className="px-5 py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep text-cyber-bg text-xs font-bold flex items-center gap-2"
             >
               <Plus className="w-4 h-4" />
               <span>Add your first item</span>
@@ -873,7 +873,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
             <button
               type="button"
               onClick={() => onNavigate('backup')}
-              className="px-5 py-2.5 rounded-xl bg-cyber-bg hover:bg-cyber-elevated border border-cyber-border text-cyber-cyan text-xs font-bold flex items-center gap-2"
+              className="px-5 py-2.5 rounded-xl bg-cyber-bg hover:bg-cyber-elevated border border-cyber-borderInput text-cyber-accentLight text-xs font-bold flex items-center gap-2"
             >
               <Upload className="w-4 h-4" />
               <span>Import backup</span>
@@ -942,7 +942,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                       {React.createElement(getTypeIcon(selectedRecord.type), { className: 'w-6 h-6' })}
                     </div>
                     <div>
-                      <h2 className="text-xl font-display font-bold text-white">
+                      <h2 className="text-xl font-display font-bold text-cyber-text">
                         {selectedRecord.title}
                       </h2>
                       <div className="flex items-center gap-2 mt-0.5 text-xs font-mono text-cyber-muted">
@@ -984,7 +984,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                     <button
                       type="button"
                       onClick={() => handleEditClick(selectedRecord)}
-                      className="p-2 rounded-lg border border-cyber-border hover:bg-cyber-elevated text-cyber-muted hover:text-white transition-colors"
+                      className="p-2 rounded-lg border border-cyber-borderInput hover:bg-cyber-elevated text-cyber-muted hover:text-cyber-text transition-colors"
                       title="Edit Item"
                     >
                       <Edit className="w-4 h-4" />
@@ -992,7 +992,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                     <button
                       type="button"
                       onClick={() => void deleteRecord(selectedRecord.id, showTrash)}
-                      className="p-2 rounded-lg border border-cyber-border hover:bg-cyber-danger/20 text-cyber-muted hover:text-cyber-danger transition-colors"
+                      className="p-2 rounded-lg border border-cyber-borderInput hover:bg-cyber-danger/20 text-cyber-muted hover:text-cyber-danger transition-colors"
                       title={showTrash ? 'Permanently Delete' : 'Move to Trash'}
                     >
                       <Trash2 className="w-4 h-4" />
@@ -1008,13 +1008,13 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                         <div className="p-3.5 rounded-xl bg-cyber-bg border border-cyber-border flex items-center justify-between">
                           <div>
                             <span className="text-[10px] text-cyber-muted uppercase block">Username / Account</span>
-                            <span className="text-white font-bold select-all">{l.username || '—'}</span>
+                            <span className="text-cyber-text font-bold select-all">{l.username || '—'}</span>
                           </div>
                           {l.username && (
                             <button
                               type="button"
                               onClick={() => void handleCopy(l.username, 'username', false)}
-                              className="p-1.5 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-cyber-cyan transition-colors"
+                              className="p-1.5 rounded bg-cyber-card border border-cyber-borderInput text-cyber-muted hover:text-cyber-accentLight transition-colors"
                               title="Copy Username"
                             >
                               {copiedField === 'username' ? <Check className="w-3.5 h-3.5 text-cyber-success" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1025,7 +1025,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                         <div className="p-3.5 rounded-xl bg-cyber-bg border border-cyber-border flex items-center justify-between">
                           <div>
                             <span className="text-[10px] text-cyber-muted uppercase block">Password</span>
-                            <span className="text-cyber-cyan font-bold select-all tracking-wider">
+                            <span className="text-cyber-accentLight font-bold select-all tracking-wider">
                               {revealedIds[l.id] ? l.password : '••••••••••••••••'}
                             </span>
                           </div>
@@ -1033,14 +1033,14 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                             <button
                               type="button"
                               onClick={() => setRevealedIds({ ...revealedIds, [l.id]: !revealedIds[l.id] })}
-                              className="p-1.5 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-white transition-colors"
+                              className="p-1.5 rounded bg-cyber-card border border-cyber-borderInput text-cyber-muted hover:text-cyber-text transition-colors"
                             >
                               {revealedIds[l.id] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                             </button>
                             <button
                               type="button"
                               onClick={() => void handleCopy(l.password, 'password', true)}
-                              className="p-1.5 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-cyber-cyan transition-colors"
+                              className="p-1.5 rounded bg-cyber-card border border-cyber-borderInput text-cyber-muted hover:text-cyber-accentLight transition-colors"
                               title="Copy Password (auto-clears)"
                             >
                               {copiedField === 'password' ? <Check className="w-3.5 h-3.5 text-cyber-success" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1052,13 +1052,13 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                           <div className="p-3.5 rounded-xl bg-cyber-bg border border-cyber-border flex items-center justify-between">
                             <div>
                               <span className="text-[10px] text-cyber-muted uppercase block">Website</span>
-                              <span className="text-white truncate max-w-sm block">{l.website}</span>
+                              <span className="text-cyber-text truncate max-w-sm block">{l.website}</span>
                             </div>
                             <a
                               href={l.website}
                               target="_blank"
                               rel="noreferrer"
-                              className="p-1.5 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-cyber-cyan transition-colors"
+                              className="p-1.5 rounded bg-cyber-card border border-cyber-borderInput text-cyber-muted hover:text-cyber-accentLight transition-colors"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                             </a>
@@ -1073,7 +1073,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                     return (
                       <div className="p-4 rounded-xl bg-cyber-bg border border-cyber-border">
                         <span className="text-[10px] text-cyber-muted uppercase block mb-2">Decrypted Note</span>
-                        <pre className="whitespace-pre-wrap font-mono text-white text-xs leading-relaxed select-all">
+                        <pre className="whitespace-pre-wrap font-mono text-cyber-text text-xs leading-relaxed select-all">
                           {n.content}
                         </pre>
                       </div>
@@ -1086,18 +1086,18 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                       <div className="p-4 rounded-xl bg-cyber-bg border border-cyber-border space-y-3">
                         <div className="flex justify-between">
                           <span className="text-cyber-muted">Cardholder:</span>
-                          <span className="text-white font-bold">{c.cardholderName}</span>
+                          <span className="text-cyber-text font-bold">{c.cardholderName}</span>
                         </div>
                         <div className="flex justify-between items-center">
                           <span className="text-cyber-muted">Card Number:</span>
                           <div className="flex items-center gap-2">
-                            <span className="text-cyber-cyan font-bold tracking-widest">
+                            <span className="text-cyber-accentLight font-bold tracking-widest">
                               {revealedIds[c.id] ? c.cardNumber : '•••• •••• •••• ' + c.cardNumber.slice(-4)}
                             </span>
                             <button
                               type="button"
                               onClick={() => void handleCopy(c.cardNumber, 'cardnum', true)}
-                              className="p-1 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-cyber-cyan"
+                              className="p-1 rounded bg-cyber-card border border-cyber-borderInput text-cyber-muted hover:text-cyber-accentLight"
                             >
                               {copiedField === 'cardnum' ? <Check className="w-3 h-3 text-cyber-success" /> : <Copy className="w-3 h-3" />}
                             </button>
@@ -1105,7 +1105,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                         </div>
                         <div className="flex justify-between">
                           <span className="text-cyber-muted">Expires:</span>
-                          <span className="text-white">{c.expiryMonth}/{c.expiryYear}</span>
+                          <span className="text-cyber-text">{c.expiryMonth}/{c.expiryYear}</span>
                         </div>
                         <div className="flex justify-between items-center">
                           <span className="text-cyber-muted">CVV:</span>
@@ -1116,7 +1116,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                             <button
                               type="button"
                               onClick={() => setRevealedIds({ ...revealedIds, [c.id]: !revealedIds[c.id] })}
-                              className="p-1 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-white"
+                              className="p-1 rounded bg-cyber-card border border-cyber-borderInput text-cyber-muted hover:text-cyber-text"
                             >
                               {revealedIds[c.id] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                             </button>
@@ -1132,12 +1132,12 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                       <div className="p-4 rounded-xl bg-cyber-bg border border-cyber-border space-y-3">
                         <div className="flex justify-between">
                           <span className="text-cyber-muted">Service:</span>
-                          <span className="text-white font-bold">{a.service}</span>
+                          <span className="text-cyber-text font-bold">{a.service}</span>
                         </div>
                         <div className="flex items-center justify-between">
                           <div className="min-w-0 pr-2">
                             <span className="text-[10px] text-cyber-muted uppercase block">API Key</span>
-                            <span className="text-cyber-cyan font-bold select-all truncate block">
+                            <span className="text-cyber-accentLight font-bold select-all truncate block">
                               {revealedIds[a.id] ? a.apiKey : '••••••••••••••••••••••••••••'}
                             </span>
                           </div>
@@ -1145,14 +1145,14 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                             <button
                               type="button"
                               onClick={() => setRevealedIds({ ...revealedIds, [a.id]: !revealedIds[a.id] })}
-                              className="p-1.5 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-white"
+                              className="p-1.5 rounded bg-cyber-card border border-cyber-borderInput text-cyber-muted hover:text-cyber-text"
                             >
                               {revealedIds[a.id] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                             </button>
                             <button
                               type="button"
                               onClick={() => void handleCopy(a.apiKey, 'apikey', true)}
-                              className="p-1.5 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-cyber-cyan"
+                              className="p-1.5 rounded bg-cyber-card border border-cyber-borderInput text-cyber-muted hover:text-cyber-accentLight"
                             >
                               {copiedField === 'apikey' ? <Check className="w-3.5 h-3.5 text-cyber-success" /> : <Copy className="w-3.5 h-3.5" />}
                             </button>
@@ -1175,7 +1175,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                           >
                             <div className="min-w-0">
                               <span className="text-[10px] text-cyber-muted block">{cf.label}</span>
-                              <span className="text-white font-bold break-all">
+                              <span className="text-cyber-text font-bold break-all">
                                 {shown ? cf.value : '••••••••••••'}
                               </span>
                             </div>
@@ -1184,7 +1184,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                                 <button
                                   type="button"
                                   onClick={() => setRevealedIds({ ...revealedIds, [fieldKey]: !revealedIds[fieldKey] })}
-                                  className="p-1.5 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-white"
+                                  className="p-1.5 rounded bg-cyber-card border border-cyber-borderInput text-cyber-muted hover:text-cyber-text"
                                 >
                                   {shown ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                                 </button>
@@ -1192,7 +1192,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                               <button
                                 type="button"
                                 onClick={() => void handleCopy(cf.value, fieldKey, cf.isSensitive)}
-                                className="p-1.5 rounded bg-cyber-card border border-cyber-border text-cyber-muted hover:text-cyber-cyan"
+                                className="p-1.5 rounded bg-cyber-card border border-cyber-borderInput text-cyber-muted hover:text-cyber-accentLight"
                               >
                                 {copiedField === fieldKey ? <Check className="w-3 h-3 text-cyber-success" /> : <Copy className="w-3 h-3" />}
                               </button>
@@ -1206,7 +1206,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                   {selectedRecord.notes && (
                     <div className="p-3.5 rounded-xl bg-cyber-bg/60 border border-cyber-border">
                       <span className="text-[10px] text-cyber-muted uppercase block mb-1">Notes</span>
-                      <p className="text-cyber-text/80 text-xs font-sans leading-relaxed">
+                      <p className="text-cyber-text/85 text-xs font-sans leading-relaxed">
                         {selectedRecord.notes}
                       </p>
                     </div>
@@ -1227,18 +1227,18 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
             return (
               <div
                 key={r.id}
-                className="p-4 rounded-xl bg-cyber-card border border-cyber-border hover:border-cyber-cyan/40 transition-all flex flex-col justify-between space-y-4"
+                className="p-4 rounded-xl bg-cyber-card border border-cyber-border hover:border-cyber-accent/40 transition-all flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <div className="p-2 rounded-lg bg-cyber-primary/10 text-cyber-cyan border border-cyber-primary/20">
+                    <div className="p-2 rounded-lg bg-cyber-primary/10 text-cyber-accentLight border border-cyber-primary/20">
                       <Icon className="w-4 h-4" />
                     </div>
                     <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-cyber-bg border border-cyber-border text-cyber-muted">
                       {r.type}
                     </span>
                   </div>
-                  <h3 className="font-display font-bold text-base text-white truncate">{r.title}</h3>
+                  <h3 className="font-display font-bold text-base text-cyber-text truncate">{r.title}</h3>
                   <p className="font-mono text-xs text-cyber-muted truncate">
                     {r.type === 'login' ? (r as LoginCredential).username || resolveCategoryLabel(r) : resolveCategoryLabel(r)}
                   </p>
@@ -1251,7 +1251,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                       setSelectedRecordId(r.id);
                       setViewMode('master-detail');
                     }}
-                    className="text-cyber-cyan hover:underline flex items-center gap-1"
+                    className="text-cyber-accentLight hover:underline flex items-center gap-1"
                   >
                     <span>Inspect</span>
                     <ArrowRight className="w-3 h-3" />
@@ -1260,7 +1260,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                     <button
                       type="button"
                       onClick={() => handleEditClick(r)}
-                      className="text-cyber-muted hover:text-white"
+                      className="text-cyber-muted hover:text-cyber-text"
                     >
                       <Edit className="w-3.5 h-3.5" />
                     </button>
@@ -1286,10 +1286,10 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
             className="fixed inset-0 bg-black/75 backdrop-blur-sm"
             onClick={() => setShowCategoryManager(false)}
           />
-          <div className="relative z-50 w-full max-w-md rounded-2xl bg-cyber-bgSecondary border border-cyber-cyan/40 p-6 space-y-5 font-mono text-xs shadow-2xl">
+          <div className="relative z-50 w-full max-w-md rounded-2xl bg-cyber-bgSecondary border border-cyber-accent/40 p-6 space-y-5 font-mono text-xs shadow-2xl">
             <div className="flex items-center justify-between border-b border-cyber-border pb-3">
-              <div className="flex items-center gap-2 text-white font-bold text-sm">
-                <FolderPlus className="w-4 h-4 text-cyber-cyan" />
+              <div className="flex items-center gap-2 text-cyber-text font-bold text-sm">
+                <FolderPlus className="w-4 h-4 text-cyber-accent" />
                 <span>Encrypted Vault Categories</span>
               </div>
               <button
@@ -1299,7 +1299,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                   setEditingCategory(null);
                   setNewCatName('');
                 }}
-                className="text-cyber-muted hover:text-white"
+                className="text-cyber-muted hover:text-cyber-text"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1313,11 +1313,11 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                   onChange={(e) => setNewCatName(e.target.value)}
                   placeholder="Category name..."
                   required
-                  className="flex-1 px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border text-white"
+                  className="flex-1 px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint"
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-cyber-primary text-white font-bold"
+                  className="px-4 py-2 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep text-cyber-bg font-bold"
                 >
                   {editingCategory ? 'Save' : 'Add'}
                 </button>
@@ -1328,7 +1328,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                     key={c}
                     type="button"
                     onClick={() => setNewCatColor(c)}
-                    className={`w-6 h-6 rounded-full ${newCatColor === c ? 'ring-2 ring-white scale-110' : ''}`}
+                    className={`w-6 h-6 rounded-full ${newCatColor === c ? 'ring-2 ring-cyber-text scale-110' : ''}`}
                     style={{ backgroundColor: c }}
                   />
                 ))}
@@ -1346,7 +1346,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                   >
                     <div className="flex items-center gap-2.5">
                       <span className="w-3 h-3 rounded-full" style={{ backgroundColor: cat.color }} />
-                      <span className="text-white font-bold">{cat.name}</span>
+                      <span className="text-cyber-text font-bold">{cat.name}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
@@ -1356,7 +1356,7 @@ export const Vault: React.FC<VaultProps> = ({ onNavigate }) => {
                           setNewCatName(cat.name);
                           setNewCatColor(cat.color);
                         }}
-                        className="text-cyber-muted hover:text-white"
+                        className="text-cyber-muted hover:text-cyber-text"
                       >
                         <Edit className="w-3.5 h-3.5" />
                       </button>

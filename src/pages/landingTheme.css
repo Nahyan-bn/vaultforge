@@ -1,18 +1,24 @@
 /* ==========================================================================
-   VAULTFORGE — Editorial Plum & Electric Orchid Landing Theme (.vf-editorial)
+   VAULTFORGE — Matte Black, Blended Ash & Brushed Metallic Gold (.vf-editorial)
    Scoped cleanly so AppShell and internal routes share tokens via Tailwind/CSS vars.
    ========================================================================== */
 
 .vf-editorial {
-  --vf-ink: #140b1e;
-  --vf-paper: #1c0f2b;
-  --vf-orchid: #c06cff;
-  --vf-lilac: #8a5cf5;
-  --vf-acid: #b99aff;
-  --vf-plum: #9b33b1;
-  --vf-text: #c9a9ff;
-  --vf-cream: #f3ebff;
-  --vf-line: rgba(124, 77, 255, 0.3);
+  --vf-navbar: #050608;
+  --vf-ink: #090B0E;
+  --vf-paper: #161A20;
+  --vf-card: #1F242D;
+  --vf-elevated: #272E39;
+  --vf-gold: #D4AF37;
+  --vf-gold-light: #F2D272;
+  --vf-gold-deep: #B8922B;
+  /* Legacy aliases mapped to the strict 3-gold system */
+  --vf-orchid: #D4AF37;
+  --vf-lilac: #D4AF37;
+  --vf-acid: #F2D272;
+  --vf-text: #A1A9B8;
+  --vf-cream: #F8FAFC;
+  --vf-line: rgba(212, 175, 55, 0.25);
 
   background-color: var(--vf-ink);
   color: var(--vf-text);
@@ -24,8 +30,8 @@
 }
 
 .vf-editorial ::selection {
-  background: var(--vf-ink);
-  color: var(--vf-cream);
+  background: rgba(212, 175, 55, 0.28);
+  color: #F8FAFC;
 }
 
 .vf-editorial .vf-shell {
@@ -57,7 +63,24 @@
   letter-spacing: -0.03em;
 }
 
-/* Halftone dot-matrix overlay on orchid/lilac color-blocked sections */
+/* Matte black hero surface + subtle CSP-safe grain texture (3.5% opacity) */
+.vf-hero-matte {
+  background: radial-gradient(ellipse 85% 65% at 50% 24%, #161A20 0%, #090B0E 72%);
+  position: relative;
+  overflow: hidden;
+}
+
+.vf-hero-matte::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  z-index: 1;
+}
+
+/* Halftone dot-matrix overlay on ash & dark surfaces */
 .vf-editorial .vf-halftone {
   position: relative;
   overflow: hidden;
@@ -68,10 +91,47 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(circle, rgba(20, 11, 30, 0.24) 1.6px, transparent 2.3px) 0 0 / 16px 16px;
+  background: radial-gradient(circle, rgba(212, 175, 55, 0.08) 1.4px, transparent 2.2px) 0 0 / 16px 16px;
   -webkit-mask-image: radial-gradient(60% 80% at 82% 45%, #000 0, transparent 78%);
   mask-image: radial-gradient(60% 80% at 82% 45%, #000 0, transparent 78%);
   z-index: 1;
+}
+
+/* Three Distinct Metallic Treatments */
+/* 1. Primary CTA Button ONLY */
+.vf-gold-metal {
+  border-radius: 999px;
+  padding: 15px 26px;
+  background: linear-gradient(135deg, #F2D272, #D4AF37 50%, #B8922B);
+  color: #090B0E;
+  font-size: 15px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #F2D272;
+  box-shadow: 0 8px 20px -6px rgba(212, 175, 55, 0.18);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease, background 0.2s ease;
+}
+
+.vf-gold-metal:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px -6px rgba(212, 175, 55, 0.18);
+}
+
+.vf-gold-metal:active {
+  background: #B8922B;
+  transform: translateY(0);
+}
+
+/* 2. Single Hero Headline Accent Phrase ONLY */
+.vf-gold-metal-text {
+  color: #D4AF37;
+  background: linear-gradient(135deg, #F2D272, #D4AF37 50%, #B8922B);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 /* Custom target reticle cursor on desktop fine pointer */
@@ -98,7 +158,7 @@
   position: absolute;
   width: 8px;
   height: 8px;
-  border-color: #b99aff;
+  border-color: #F2D272;
   border-style: solid;
 }
 
@@ -114,7 +174,7 @@
   width: 3px;
   height: 3px;
   border-radius: 999px;
-  background: #b99aff;
+  background: #F2D272;
   transform: translate(-50%, -50%);
 }
 
@@ -124,8 +184,8 @@
   top: 0;
   inset-x: 0;
   height: 92px;
-  background: #000000;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: #050608;
+  border-bottom: 1px solid #2A313C;
   z-index: 40;
 }
 
@@ -139,7 +199,7 @@
   position: relative;
   font-size: 15px;
   font-weight: 600;
-  color: #f3ebff;
+  color: #F8FAFC;
   transition: color 0.2s ease;
 }
 
@@ -150,14 +210,14 @@
   right: 0;
   bottom: -5px;
   height: 1.5px;
-  background: var(--vf-orchid);
+  background: #D4AF37;
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 0.22s ease;
 }
 
 .vf-nav-link:hover {
-  color: var(--vf-orchid);
+  color: #F2D272;
 }
 
 .vf-nav-link:hover::after {
@@ -167,8 +227,8 @@
 .vf-pill-outline {
   border-radius: 999px;
   padding: 11px 20px;
-  border: 1px solid rgba(243, 235, 255, 0.45);
-  color: var(--vf-cream);
+  border: 1px solid #667080;
+  color: #F8FAFC;
   font-size: 14px;
   font-weight: 600;
   display: inline-flex;
@@ -178,58 +238,48 @@
 }
 
 .vf-pill-outline:hover {
-  background: var(--vf-cream);
-  color: var(--vf-ink);
-  border-color: var(--vf-cream);
+  background: rgba(212, 175, 55, 0.1);
+  color: #F2D272;
+  border-color: #D4AF37;
 }
 
-.vf-pill-ink {
-  border-radius: 999px;
-  padding: 15px 26px;
-  background: var(--vf-ink);
-  color: var(--vf-cream);
-  font-size: 15px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  border: 1.5px solid var(--vf-ink);
-  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+.vf-pill-outline:active {
+  background: rgba(184, 146, 43, 0.2);
+  border-color: #B8922B;
 }
 
-.vf-pill-ink:hover {
-  background: var(--vf-cream);
-  color: var(--vf-ink);
-  transform: translateY(-1px);
-}
-
-.vf-pill-coral-outline {
+.vf-pill-ash-outline {
   border-radius: 999px;
   padding: 14px 24px;
-  background: transparent;
-  color: var(--vf-ink);
+  background: #161A20;
+  color: #F8FAFC;
   font-size: 15px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  border: 1.5px solid rgba(20, 11, 30, 0.45);
+  border: 1.5px solid #667080;
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
-.vf-pill-coral-outline:hover {
-  background: var(--vf-ink);
-  color: var(--vf-cream);
-  border-color: var(--vf-ink);
+.vf-pill-ash-outline:hover {
+  background: #1F242D;
+  color: #F2D272;
+  border-color: #D4AF37;
+}
+
+.vf-pill-ash-outline:active {
+  background: #272E39;
+  border-color: #B8922B;
 }
 
 .vf-sticker {
   width: 98px;
   height: 98px;
   border-radius: 999px;
-  background: var(--vf-acid);
-  border: 2px solid var(--vf-ink);
-  box-shadow: 5px 5px 0 var(--vf-ink);
+  background: #1F242D;
+  border: 1.5px solid rgba(212, 175, 55, 0.45);
+  box-shadow: 4px 4px 0 #050608;
   transform: rotate(-16deg);
   display: flex;
   align-items: center;
@@ -240,7 +290,7 @@
   font-weight: 700;
   font-size: 15px;
   line-height: 1.05;
-  color: var(--vf-ink);
+  color: #F2D272;
   padding: 8px;
 }
 
@@ -271,7 +321,7 @@
 
 /* 3D Studio Backdrop in Capabilities Wheel section */
 .vf-studio-bg {
-  background: radial-gradient(ellipse 90% 80% at 62% 46%, #5b46ac 0%, #3b2b85 48%, #1a0f3d 100%);
+  background: radial-gradient(ellipse 90% 80% at 62% 46%, #1F242D 0%, #13171D 48%, #090B0E 100%);
   position: relative;
   overflow: hidden;
 }
@@ -292,13 +342,14 @@
   width: 360px;
   height: 360px;
   border-radius: 999px;
-  border: 1px dashed rgba(255, 178, 122, 0.25);
+  border: 1px dashed rgba(242, 210, 114, 0.22);
   pointer-events: none;
   animation: vf-r-reticle-spin 42s linear infinite;
 }
 
 /* Capability wheel item depth */
 .vf-wheel-item {
+  transform-origin: left center;
   transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease, filter 0.3s ease, color 0.25s ease;
 }
 
@@ -307,15 +358,15 @@
   width: 320px;
   height: 170px;
   border-radius: 20px;
-  border: 1px solid rgba(165, 134, 255, 0.26);
-  background: rgba(28, 15, 43, 0.9);
+  border: 1px solid #2A313C;
+  background: #1F242D;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
 }
 
 .vf-primitive-slot:hover {
-  transform: translateY(-14px) scale(1.04);
-  border-color: var(--vf-orchid);
-  box-shadow: 0 20px 35px -10px rgba(192, 108, 255, 0.38), 0 8px 18px -6px rgba(138, 92, 245, 0.35);
+  transform: translateY(-10px) scale(1.03);
+  border-color: rgba(212, 175, 55, 0.40);
+  box-shadow: 0 16px 28px -10px rgba(212, 175, 55, 0.16), 0 8px 16px -6px rgba(5, 6, 8, 0.7);
 }
 
 /* Process float animation */
@@ -363,8 +414,8 @@
 
 .vf-studio-grid {
   background-image:
-    linear-gradient(to right, rgba(255, 178, 122, 0.12) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 178, 122, 0.08) 1px, transparent 1px);
+    linear-gradient(to right, rgba(242, 210, 114, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(242, 210, 114, 0.05) 1px, transparent 1px);
   background-size: 48px 48px;
 }
 
@@ -372,10 +423,6 @@
   font-size: clamp(42px, 5.2vw, 76px);
   line-height: 0.9;
   letter-spacing: -0.065em;
-}
-
-.vf-wheel-item {
-  transform-origin: left center;
 }
 
 .vf-wheel-label {
@@ -396,7 +443,7 @@
 }
 
 .vf-stage-dot-grid {
-  background-image: radial-gradient(circle, #c06cff 1px, transparent 1.5px);
+  background-image: radial-gradient(circle, rgba(212, 175, 55, 0.45) 1px, transparent 1.5px);
   background-size: 18px 18px;
 }
 
@@ -436,6 +483,6 @@
 }
 
 .vf-laptop-dot-grid {
-  background-image: radial-gradient(#c06cff 1px, transparent 1px);
+  background-image: radial-gradient(rgba(212, 175, 55, 0.55) 1px, transparent 1px);
   background-size: 16px 16px;
 }

@@ -5,19 +5,29 @@
 @layer base {
   :root {
     color-scheme: dark;
-    --vf-bg: #140b1e;
-    --vf-bg-secondary: #1c0f2b;
-    --vf-card: #241438;
-    --vf-elevated: #2d1946;
-    --vf-border: #3e2663;
-    --vf-border-hover: #7c4dff;
-    --vf-primary: #8a5cf5;
-    --vf-primary-hover: #a077ff;
-    --vf-orchid: #c06cff;
-    --vf-lavender: #b99aff;
-    --vf-text: #f3ebff;
-    --vf-muted: #c9a9ff;
-    --vf-faint: #8368ab;
+    --vf-navbar: #050608;
+    --vf-bg: #090B0E;
+    --vf-bg-secondary: #161A20;
+    --vf-card: #1F242D;
+    --vf-elevated: #272E39;
+    --vf-border: #2A313C;
+    --vf-border-elevated: #343C49;
+    --vf-border-input: #667080;
+    --vf-border-hover: #D4AF37;
+    --vf-accent: #D4AF37;
+    --vf-accent-light: #F2D272;
+    --vf-accent-deep: #B8922B;
+    /* Legacy token aliases mapped to the strict 3-gold system */
+    --vf-primary: #D4AF37;       /* alias -> --vf-accent */
+    --vf-primary-hover: #F2D272; /* alias -> --vf-accent-light */
+    --vf-orchid: #D4AF37;        /* legacy alias -> --vf-accent */
+    --vf-lavender: #F2D272;      /* legacy alias -> --vf-accent-light */
+    --vf-text: #F8FAFC;
+    --vf-muted: #A1A9B8;
+    --vf-faint: #949CAA;
+    --vf-success: #22C55E;
+    --vf-warning: #FB923C;
+    --vf-danger: #FF637E;
   }
 
   body {
@@ -33,61 +43,71 @@
   code, pre, .font-mono {
     font-family: 'DM Mono', 'JetBrains Mono', monospace;
   }
+
+  ::selection {
+    background: rgba(212, 175, 55, 0.28);
+    color: #F8FAFC;
+  }
+
+  :focus-visible {
+    outline: 2px solid #D4AF37;
+    outline-offset: 2px;
+  }
 }
 
-/* Custom Editorial Violet Scrollbar */
+/* Custom Obsidian & Gold Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #140b1e;
+  background: #090B0E;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #3e2663;
+  background: #2A313C;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #c06cff;
+  background: #D4AF37;
 }
 
-/* Glass & Editorial Plum Surface utilities */
+/* Glass & Obsidian Ash Surface utilities */
 .cyber-glass {
-  background: rgba(28, 15, 43, 0.8);
+  background: rgba(22, 26, 32, 0.86);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(192, 108, 255, 0.22);
+  border: 1px solid rgba(212, 175, 55, 0.18);
 }
 
 .cyber-panel {
-  background: #241438;
-  border: 1px solid #3e2663;
+  background: #1F242D;
+  border: 1px solid #2A313C;
 }
 
 .cyber-panel-elevated {
-  background: #2d1946;
-  border: 1px solid #7c4dff;
+  background: #272E39;
+  border: 1px solid #343C49;
 }
 
 .cyber-glow-border {
-  box-shadow: 0 0 18px -3px rgba(192, 108, 255, 0.28), inset 0 0 15px -5px rgba(138, 92, 245, 0.2);
+  box-shadow: 0 0 16px -3px rgba(212, 175, 55, 0.16), inset 0 0 12px -5px rgba(242, 210, 114, 0.12);
 }
 
 .radar-grid {
   background-image:
-    radial-gradient(circle at center, transparent 0, transparent 40px, rgba(192, 108, 255, 0.12) 40px, rgba(192, 108, 255, 0.12) 41px, transparent 41px, transparent 80px, rgba(192, 108, 255, 0.1) 80px, rgba(192, 108, 255, 0.1) 81px, transparent 81px, transparent 120px, rgba(192, 108, 255, 0.08) 120px, rgba(192, 108, 255, 0.08) 121px, transparent 121px),
-    linear-gradient(to right, rgba(185, 154, 255, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(185, 154, 255, 0.06) 1px, transparent 1px);
+    radial-gradient(circle at center, transparent 0, transparent 40px, rgba(212, 175, 55, 0.12) 40px, rgba(212, 175, 55, 0.12) 41px, transparent 41px, transparent 80px, rgba(212, 175, 55, 0.09) 80px, rgba(212, 175, 55, 0.09) 81px, transparent 81px, transparent 120px, rgba(212, 175, 55, 0.06) 120px, rgba(212, 175, 55, 0.06) 121px, transparent 121px),
+    linear-gradient(to right, rgba(161, 169, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(161, 169, 184, 0.06) 1px, transparent 1px);
   background-size: 100% 100%, 20px 20px, 20px 20px;
 }
 
 .cyber-mesh-grid {
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    linear-gradient(to right, rgba(248, 250, 252, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(248, 250, 252, 0.03) 1px, transparent 1px);
   background-size: 48px 48px;
 }
 

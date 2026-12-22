@@ -168,14 +168,14 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
 
       <div className="relative z-50 w-full max-w-md rounded-2xl bg-cyber-bgSecondary border border-cyber-border shadow-2xl p-6 space-y-5 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-white font-display font-bold text-lg">
-            <Cloud className="w-5 h-5 text-cyber-cyan" />
+          <div className="flex items-center gap-2 text-cyber-text font-display font-bold text-lg">
+            <Cloud className="w-5 h-5 text-cyber-accent" />
             <span>Zero-Knowledge Cloud Sync</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-cyber-muted hover:text-white hover:bg-cyber-card"
+            className="p-1.5 rounded-lg text-cyber-muted hover:text-cyber-text hover:bg-cyber-card"
             aria-label="Close modal"
           >
             <X className="w-4 h-4" />
@@ -190,7 +190,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
                 <span>Check your email to confirm your account</span>
               </div>
               <p className="text-cyber-muted font-sans leading-relaxed">
-                We sent a confirmation link to <strong className="text-white">{authPendingEmailConfirmation}</strong>. Click the link, then return here to sign in.
+                We sent a confirmation link to <strong className="text-cyber-text">{authPendingEmailConfirmation}</strong>. Click the link, then return here to sign in.
               </p>
             </div>
 
@@ -212,7 +212,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
                 type="button"
                 onClick={handleResend}
                 disabled={authLoading}
-                className="w-full py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2"
+                className="w-full py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep disabled:opacity-45 disabled:cursor-not-allowed text-cyber-bg font-bold flex items-center justify-center gap-2"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${authLoading ? 'animate-spin' : ''}`} />
                 <span>Resend confirmation email</span>
@@ -224,14 +224,14 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
                     clearPendingConfirmation();
                     setMode('signin');
                   }}
-                  className="px-4 py-2.5 rounded-xl bg-cyber-card border border-cyber-border text-cyber-muted hover:text-white"
+                  className="px-4 py-2.5 rounded-xl bg-cyber-card border border-cyber-borderInput text-cyber-muted hover:text-cyber-text"
                 >
                   Back to Sign In
                 </button>
                 <button
                   type="button"
                   onClick={advanceForward}
-                  className="flex-1 py-2.5 rounded-xl bg-cyber-card border border-cyber-cyan/40 text-cyber-cyan font-bold flex items-center justify-center gap-1.5"
+                  className="flex-1 py-2.5 rounded-xl bg-cyber-card border border-cyber-accent/50 text-cyber-accentLight font-bold flex items-center justify-center gap-1.5"
                 >
                   <span>Continue Offline to Vault</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -257,7 +257,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
                 <select
                   value={selectedFactorId}
                   onChange={(e) => setSelectedFactorId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text"
                 >
                   {verifiedFactors.map((f) => (
                     <option key={f.id} value={f.id}>
@@ -279,7 +279,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
                 placeholder="000000"
                 autoFocus
                 required
-                className="w-full px-3 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white tracking-widest text-center text-sm"
+                className="w-full px-3 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint tracking-widest text-center text-sm"
               />
             </div>
 
@@ -293,7 +293,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
               <button
                 type="submit"
                 disabled={authLoading || totpCode.length !== 6}
-                className="flex-1 py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover disabled:opacity-50 text-white font-bold flex items-center justify-center gap-1.5"
+                className="flex-1 py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep disabled:opacity-45 disabled:cursor-not-allowed text-cyber-bg font-bold flex items-center justify-center gap-1.5"
               >
                 <span>{authLoading ? 'Verifying...' : 'Verify & Continue'}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -301,7 +301,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
               <button
                 type="button"
                 onClick={() => signOut()}
-                className="px-4 py-2.5 rounded-xl bg-cyber-card border border-cyber-border text-cyber-muted hover:text-white"
+                className="px-4 py-2.5 rounded-xl bg-cyber-card border border-cyber-borderInput text-cyber-muted hover:text-cyber-text"
               >
                 Sign Out
               </button>
@@ -316,7 +316,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
                   AUTHENTICATED
                 </span>
               </div>
-              <p className="text-white font-bold truncate">{cloudUser.email || cloudUser.id}</p>
+              <p className="text-cyber-text font-bold truncate">{cloudUser.email || cloudUser.id}</p>
               <p className="text-[11px] text-cyber-muted font-sans">
                 Step 2 requires your local Master Password or Recovery Key inside the Web Worker. Signing out keeps your encrypted vault available offline.
               </p>
@@ -326,7 +326,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
               <button
                 type="button"
                 onClick={advanceForward}
-                className="w-full py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover text-white font-bold flex items-center justify-center gap-2"
+                className="w-full py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep text-cyber-bg font-bold flex items-center justify-center gap-2"
               >
                 <span>{isUnlocked ? 'Continue to Vault' : 'Next: Unlock Local Vault'}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -337,7 +337,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
                   await signOut();
                   onClose();
                 }}
-                className="w-full py-2.5 rounded-xl bg-cyber-card hover:bg-cyber-elevated border border-cyber-border text-white font-bold flex items-center justify-center gap-2"
+                className="w-full py-2.5 rounded-xl bg-cyber-card hover:bg-cyber-elevated border border-cyber-borderInput text-cyber-text font-bold flex items-center justify-center gap-2"
               >
                 <LogOut className="w-4 h-4 text-cyber-cyan" />
                 <span>Sign Out (Keep Encrypted Local Vault)</span>
@@ -364,12 +364,12 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
                   <span>Supabase Env Not Injected in This Build</span>
                 </p>
                 <p className="font-sans leading-relaxed">
-                  Missing <code className="text-white">{missingVars.join(', ')}</code>. Add them to your Vercel Preview/Production environment variables and redeploy to activate Google OAuth &amp; Cloud Sync. Local encrypted vaults still work offline below.
+                  Missing <code className="text-cyber-text">{missingVars.join(', ')}</code>. Add them to your Vercel Preview/Production environment variables and redeploy to activate Google OAuth &amp; Cloud Sync. Local encrypted vaults still work offline below.
                 </p>
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-cyber-bg border border-cyber-border">
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-cyber-bg border border-cyber-borderInput">
               <button
                 type="button"
                 onClick={() => {
@@ -378,8 +378,8 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
                 }}
                 className={`py-2 rounded-lg font-bold transition-colors ${
                   mode === 'signin'
-                    ? 'bg-cyber-card text-cyber-cyan border border-cyber-cyan/30'
-                    : 'text-cyber-muted hover:text-white'
+                    ? 'bg-cyber-card text-cyber-accentLight border border-cyber-accent/40'
+                    : 'text-cyber-muted hover:text-cyber-text'
                 }`}
               >
                 Sign In
@@ -392,8 +392,8 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
                 }}
                 className={`py-2 rounded-lg font-bold transition-colors ${
                   mode === 'signup'
-                    ? 'bg-cyber-card text-cyber-cyan border border-cyber-cyan/30'
-                    : 'text-cyber-muted hover:text-white'
+                    ? 'bg-cyber-card text-cyber-accentLight border border-cyber-accent/40'
+                    : 'text-cyber-muted hover:text-cyber-text'
                 }`}
               >
                 Create Account
@@ -404,9 +404,9 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
               type="button"
               onClick={() => void handleGoogleLogin()}
               disabled={authLoading}
-              className="w-full py-2.5 rounded-xl bg-cyber-card hover:bg-cyber-elevated border border-cyber-cyan/40 text-white font-bold flex items-center justify-center gap-2 transition-colors"
+              className="w-full py-2.5 rounded-xl bg-cyber-card hover:bg-cyber-elevated border border-cyber-borderInput hover:border-cyber-accent text-cyber-text font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
             >
-              <KeyRound className="w-4 h-4 text-cyber-cyan" />
+              <KeyRound className="w-4 h-4 text-cyber-accent" />
               <span>Continue with Google</span>
             </button>
 
@@ -425,7 +425,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
                   onChange={(e) => setEmail(e.target.value)}
                   required
                   placeholder="you@example.com"
-                  className="w-full px-3 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white"
+                  className="w-full px-3 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint"
                 />
               </div>
 
@@ -437,7 +437,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   placeholder="••••••••••••"
-                  className="w-full px-3 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white"
+                  className="w-full px-3 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint"
                 />
               </div>
 
@@ -450,7 +450,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
                     placeholder="••••••••••••"
-                    className="w-full px-3 py-2.5 rounded-xl bg-cyber-bg border border-cyber-border text-white"
+                    className="w-full px-3 py-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint"
                   />
                 </div>
               )}
@@ -471,7 +471,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
               <button
                 type="submit"
                 disabled={authLoading}
-                className="w-full py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2"
+                className="w-full py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep disabled:opacity-45 disabled:cursor-not-allowed text-cyber-bg font-bold flex items-center justify-center gap-2"
               >
                 <Lock className="w-3.5 h-3.5" />
                 <span>
@@ -488,7 +488,7 @@ export const CloudAuthModal: React.FC<CloudAuthModalProps> = ({
               <button
                 type="button"
                 onClick={advanceForward}
-                className="w-full py-2 rounded-xl bg-cyber-bg hover:bg-cyber-card border border-cyber-border text-cyber-muted hover:text-cyber-cyan text-[11px] flex items-center justify-center gap-1.5"
+                className="w-full py-2 rounded-xl bg-cyber-bg hover:bg-cyber-card border border-cyber-borderInput text-cyber-muted hover:text-cyber-accentLight text-[11px] flex items-center justify-center gap-1.5"
               >
                 <span>Continue Offline to Local Vault</span>
                 <ArrowRight className="w-3.5 h-3.5" />

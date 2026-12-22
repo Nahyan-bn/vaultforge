@@ -131,16 +131,16 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
       ref={containerRef}
       className={`relative w-full transition-all duration-700 flex items-center justify-center ${
         isEnteringLogin
-          ? 'vf-perspective-login fixed inset-0 z-50 bg-[#140b1e]/95 backdrop-blur-xl p-4 sm:p-8'
+          ? 'vf-perspective-login fixed inset-0 z-50 bg-[#090B0E]/95 backdrop-blur-xl p-4 sm:p-8'
           : 'vf-perspective-hero h-[470px] sm:h-[520px] lg:h-[560px]'
       }`}
     >
-      {/* Ambient Orchid/Violet Glow Behind Laptop */}
+      {/* Ambient Matte Gold & Ash Glow Behind Laptop (restrained <= 0.18) */}
       <div
         className={`absolute rounded-full pointer-events-none transition-all duration-1000 ${
           isEnteringLogin
-            ? 'w-[850px] h-[850px] bg-gradient-to-tr from-[#8a5cf5]/25 via-[#c06cff]/20 to-[#b99aff]/25 blur-3xl opacity-85'
-            : 'w-[500px] h-[340px] bg-gradient-to-tr from-[#140b1e]/45 via-[#8a5cf5]/30 to-[#f3ebff]/20 blur-3xl opacity-75'
+            ? 'w-[780px] h-[780px] bg-gradient-to-tr from-[#D4AF37]/15 via-[#1F242D]/25 to-[#F2D272]/10 blur-3xl opacity-80'
+            : 'w-[480px] h-[320px] bg-gradient-to-tr from-[#161A20]/50 via-[#D4AF37]/15 to-[#F2D272]/10 blur-3xl opacity-75'
         }`}
       />
 
@@ -156,19 +156,19 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                 y: { repeat: Infinity, duration: 4.5, ease: 'easeInOut' },
                 duration: 0.6
               }}
-              className="hidden sm:block absolute left-2 lg:left-4 top-10 sm:top-14 z-20 p-3.5 rounded-2xl bg-[#140b1e]/95 backdrop-blur-md border-2 border-[#c06cff]/45 shadow-[0_14px_30px_rgba(20,11,30,0.45)] max-w-[230px] font-mono pointer-events-none"
+              className="hidden sm:block absolute left-2 lg:left-4 top-10 sm:top-14 z-20 p-3.5 rounded-2xl bg-[#161A20]/95 backdrop-blur-md border border-[rgba(212,175,55,0.40)] shadow-[0_14px_28px_rgba(5,6,8,0.65)] max-w-[230px] font-mono pointer-events-none"
             >
-              <div className="flex items-center justify-between border-b border-[#3e2663] pb-2 mb-2">
-                <span className="text-[10px] text-[#c9a9ff] font-medium tracking-wider uppercase flex items-center gap-1.5">
-                  <Lock className="w-3 h-3 text-[#c06cff]" />
+              <div className="flex items-center justify-between border-b border-[#2A313C] pb-2 mb-2">
+                <span className="text-[10px] text-[#A1A9B8] font-medium tracking-wider uppercase flex items-center gap-1.5">
+                  <Lock className="w-3 h-3 text-[#D4AF37]" />
                   <span>Sealed Record</span>
                 </span>
-                <span className="w-2 h-2 rounded-full bg-cyber-success shadow-[0_0_6px_#22C55E]" />
+                <span className="w-2 h-2 rounded-full bg-cyber-success shadow-[0_0_6px_rgba(34,197,94,0.6)]" />
               </div>
               <div className="space-y-1.5">
-                <div className="text-xs font-bold text-[#f3ebff]">256-Bit Vault DEK</div>
-                <div className="text-[11px] text-[#c06cff] tracking-widest">••••••••••••••••</div>
-                <div className="text-[9px] text-[#c9a9ff] truncate font-mono bg-[#1c0f2b] px-2 py-1 rounded border border-[#3e2663]">
+                <div className="text-xs font-bold text-[#F8FAFC]">256-Bit Vault DEK</div>
+                <div className="text-[11px] text-[#F2D272] tracking-widest">••••••••••••••••</div>
+                <div className="text-[9px] text-[#A1A9B8] truncate font-mono bg-[#090B0E] px-2 py-1 rounded border border-[#2A313C]">
                   XChaCha20 • 192-bit nonce
                 </div>
               </div>
@@ -182,16 +182,16 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                 y: { repeat: Infinity, duration: 5.2, ease: 'easeInOut' },
                 duration: 0.6
               }}
-              className="hidden sm:block absolute right-2 lg:right-4 top-6 sm:top-10 z-20 p-4 rounded-2xl bg-[#140b1e]/95 backdrop-blur-md border-2 border-[#b99aff]/45 shadow-[0_14px_30px_rgba(20,11,30,0.45)] font-mono pointer-events-none text-center"
+              className="hidden sm:block absolute right-2 lg:right-4 top-6 sm:top-10 z-20 p-4 rounded-2xl bg-[#161A20]/95 backdrop-blur-md border border-[rgba(212,175,55,0.40)] shadow-[0_14px_28px_rgba(5,6,8,0.65)] font-mono pointer-events-none text-center"
             >
               <div className="relative w-12 h-12 mx-auto mb-2 flex items-center justify-center">
-                <div className="vf-spin-9s absolute inset-0 rounded-full border border-dashed border-[#c06cff]/65 animate-spin" />
-                <Key className="w-6 h-6 text-[#b99aff] animate-pulse" />
+                <div className="vf-spin-9s absolute inset-0 rounded-full border border-dashed border-[#D4AF37]/60 animate-spin" />
+                <Key className="w-6 h-6 text-[#F2D272] animate-pulse" />
               </div>
-              <div className="text-[10px] font-bold text-[#f3ebff] uppercase tracking-wider">
+              <div className="text-[10px] font-bold text-[#F8FAFC] uppercase tracking-wider">
                 Argon2id13 KDF
               </div>
-              <div className="text-[9px] text-[#c06cff] mt-0.5">Worker Key Wrap</div>
+              <div className="text-[9px] text-[#D4AF37] mt-0.5">Worker Key Wrap</div>
             </motion.div>
 
             <motion.div
@@ -202,12 +202,12 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                 y: { repeat: Infinity, duration: 4.8, ease: 'easeInOut', delay: 0.5 },
                 duration: 0.6
               }}
-              className="hidden sm:flex absolute right-4 lg:right-10 bottom-6 sm:bottom-10 z-20 px-3.5 py-2.5 rounded-xl bg-[#140b1e]/95 backdrop-blur-md border-2 border-[#8a5cf5]/50 shadow-[0_12px_26px_rgba(20,11,30,0.45)] font-mono text-[10px] items-center gap-2.5 pointer-events-none"
+              className="hidden sm:flex absolute right-4 lg:right-10 bottom-6 sm:bottom-10 z-20 px-3.5 py-2.5 rounded-xl bg-[#161A20]/95 backdrop-blur-md border border-[#343C49] shadow-[0_12px_24px_rgba(5,6,8,0.65)] font-mono text-[10px] items-center gap-2.5 pointer-events-none"
             >
-              <Shield className="w-4 h-4 text-[#c06cff] shrink-0 animate-pulse" />
+              <Shield className="w-4 h-4 text-[#D4AF37] shrink-0 animate-pulse" />
               <div>
-                <div className="font-bold text-[#f3ebff]">TOTP AAL2 + FORCE RLS</div>
-                <div className="text-[9px] text-[#c9a9ff]">Zero Server Plaintext</div>
+                <div className="font-bold text-[#F8FAFC]">TOTP AAL2 + FORCE RLS</div>
+                <div className="text-[9px] text-[#A1A9B8]">Zero Server Plaintext</div>
               </div>
             </motion.div>
           </>
@@ -235,7 +235,7 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
         className={`relative transition-all duration-500 will-change-transform ${
           isEnteringLogin
             ? 'w-full max-w-2xl h-[560px] sm:h-[600px] z-50'
-            : 'w-[94%] max-w-[600px] sm:max-w-[680px] cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f3ebff]'
+            : 'w-[94%] max-w-[600px] sm:max-w-[680px] cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]'
         }`}
         onClick={() => {
           if (!isEnteringLogin) onOpenLogin();
@@ -250,12 +250,12 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
         <div
           className={`relative rounded-t-2xl sm:rounded-t-3xl border-2 transition-all duration-500 overflow-hidden ${
             isEnteringLogin
-              ? 'rounded-b-2xl sm:rounded-b-3xl border-[#c06cff]/65 shadow-[0_0_65px_rgba(192,108,255,0.28)] h-full bg-[#140b1e]'
-              : 'border-[#140b1e] group-hover:border-[#f3ebff]/80 shadow-[0_30px_60px_-15px_rgba(20,11,30,0.65),10px_12px_0_rgba(20,11,30,0.25)] bg-[#140b1e] h-[320px] sm:h-[375px]'
+              ? 'rounded-b-2xl sm:rounded-b-3xl border-[rgba(212,175,55,0.45)] shadow-[0_0_40px_rgba(212,175,55,0.16)] h-full bg-[#090B0E]'
+              : 'border-[#2A313C] group-hover:border-[#D4AF37] shadow-[0_28px_56px_-15px_rgba(5,6,8,0.85),8px_10px_0_rgba(5,6,8,0.45)] bg-[#090B0E] h-[320px] sm:h-[375px]'
           }`}
         >
           {/* Laptop Top Bezel */}
-          <div className="h-7 bg-[#0d0714] border-b border-[#3e2663] px-4 flex items-center justify-between select-none">
+          <div className="h-7 bg-[#050608] border-b border-[#2A313C] px-4 flex items-center justify-between select-none">
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-cyber-danger/80" />
               <span className="w-2.5 h-2.5 rounded-full bg-cyber-warning/80" />
@@ -263,10 +263,10 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-[#1c0f2b] border border-[#c06cff]/50 flex items-center justify-center">
-                <div className="w-0.5 h-0.5 rounded-full bg-[#c06cff] animate-pulse" />
+              <div className="w-2 h-2 rounded-full bg-[#161A20] border border-[#D4AF37]/50 flex items-center justify-center">
+                <div className="w-0.5 h-0.5 rounded-full bg-[#D4AF37] animate-pulse" />
               </div>
-              <span className="text-[9px] font-mono font-medium text-[#c9a9ff] tracking-widest uppercase hidden sm:inline">
+              <span className="text-[9px] font-mono font-medium text-[#A1A9B8] tracking-widest uppercase hidden sm:inline">
                 VAULTFORGE STATION v2.0
               </span>
             </div>
@@ -278,68 +278,68 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                   e.stopPropagation();
                   onCloseLogin();
                 }}
-                className="text-[10px] font-mono text-[#c06cff] hover:text-[#f3ebff] flex items-center gap-1 bg-[#241438] px-2.5 py-0.5 rounded-full border border-[#c06cff]/35 hover:border-[#f3ebff] transition-all"
+                className="text-[10px] font-mono text-[#F2D272] hover:text-[#F8FAFC] flex items-center gap-1 bg-[#1F242D] px-2.5 py-0.5 rounded-full border border-[#667080] hover:border-[#D4AF37] transition-all"
               >
                 <ArrowLeft className="w-3 h-3" />
                 <span>Back to Home</span>
               </button>
             ) : (
-              <div className="text-[10px] font-mono text-[#c06cff] font-bold flex items-center gap-1">
-                <Sparkles className="w-3 h-3 text-[#c06cff]" />
+              <div className="text-[10px] font-mono text-[#D4AF37] font-bold flex items-center gap-1">
+                <Sparkles className="w-3 h-3 text-[#D4AF37]" />
                 <span>ZERO-KNOWLEDGE</span>
               </div>
             )}
           </div>
 
-          {/* Laser Scan Sweep on Entry */}
+          {/* Laser Scan Sweep on Entry (slow and faint) */}
           {isEnteringLogin && (
             <motion.div
               initial={{ top: '0%' }}
               animate={{ top: ['0%', '100%'] }}
-              transition={{ duration: 1.15, ease: 'easeInOut' }}
-              className="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-[#c06cff] to-transparent shadow-[0_0_20px_#c06cff] pointer-events-none z-30"
+              transition={{ duration: 2.2, ease: 'easeInOut' }}
+              className="absolute inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-[#D4AF37]/45 to-transparent shadow-[0_0_12px_rgba(212,175,55,0.18)] pointer-events-none z-30"
             />
           )}
 
           {/* HERO LAPTOP DISPLAY (Before Click) */}
           {!isEnteringLogin && (
-            <div className="p-4 sm:p-6 h-[calc(100%-28px)] flex flex-col justify-between font-mono select-none relative overflow-hidden bg-gradient-to-b from-[#1c0f2b] via-[#140b1e] to-[#0e0716]">
+            <div className="p-4 sm:p-6 h-[calc(100%-28px)] flex flex-col justify-between font-mono select-none relative overflow-hidden bg-gradient-to-b from-[#161A20] via-[#090B0E] to-[#07090C]">
               <div className="vf-laptop-dot-grid absolute inset-0 opacity-20 pointer-events-none" />
 
-              <div className="flex items-center justify-between text-[11px] border-b border-[#3e2663] pb-2 relative z-10">
+              <div className="flex items-center justify-between text-[11px] border-b border-[#2A313C] pb-2 relative z-10">
                 <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[#c06cff] animate-ping" />
-                  <span className="text-[#f3ebff] font-bold tracking-wider">
+                  <span className="w-2 h-2 rounded-full bg-[#D4AF37] animate-ping" />
+                  <span className="text-[#F8FAFC] font-bold tracking-wider">
                     WEB WORKER CRYPTO ENGINE
                   </span>
                 </div>
-                <span className="text-[#b99aff] text-[10px] bg-[#8a5cf5]/20 px-2 py-0.5 rounded border border-[#c06cff]/35">
+                <span className="text-[#F2D272] text-[10px] bg-[#1F242D] px-2 py-0.5 rounded border border-[#D4AF37]/35">
                   XCHACHA20-POLY1305
                 </span>
               </div>
 
               <div className="space-y-2 relative z-10 py-1">
                 <div className="grid grid-cols-2 gap-2.5 text-[10px]">
-                  <div className="p-2.5 rounded-xl bg-[#140b1e]/90 border border-[#3e2663]">
-                    <span className="text-[#c9a9ff] block">Argon2id13 KDF Floor:</span>
-                    <span className="text-[#c06cff] font-bold">19–64 MiB • Calibrated</span>
+                  <div className="p-2.5 rounded-xl bg-[#090B0E]/90 border border-[#2A313C]">
+                    <span className="text-[#A1A9B8] block">Argon2id13 KDF Floor:</span>
+                    <span className="text-[#F2D272] font-bold">19–64 MiB • Calibrated</span>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-[#140b1e]/90 border border-[#3e2663]">
-                    <span className="text-[#c9a9ff] block">Session DEK State:</span>
+                  <div className="p-2.5 rounded-xl bg-[#090B0E]/90 border border-[#2A313C]">
+                    <span className="text-[#A1A9B8] block">Session DEK State:</span>
                     <span className="text-cyber-success font-bold">WORKER ISOLATED • MEMZERO</span>
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-[#140b1e]/95 border border-[#8a5cf5]/40 space-y-2">
+                <div className="p-3 rounded-xl bg-[#090B0E]/95 border border-[#343C49] space-y-2">
                   <div className="flex justify-between text-[10px]">
-                    <span className="text-[#c9a9ff]">VERIFIED PIPELINE:</span>
-                    <span className="text-[#b99aff] font-bold">INDEXEDDB + CLOUD CAS</span>
+                    <span className="text-[#A1A9B8]">VERIFIED PIPELINE:</span>
+                    <span className="text-[#F2D272] font-bold">INDEXEDDB + CLOUD CAS</span>
                   </div>
                   <div className="flex items-center gap-1.5 overflow-hidden">
                     {['ARGON2ID', 'DEK_WRAP', 'POLY1305', 'IDB_LOCK', 'AAL2_CAS'].map((block, idx) => (
                       <span
                         key={idx}
-                        className="px-2 py-0.5 rounded bg-[#241438] text-[9px] font-bold text-[#f3ebff] border border-[#c06cff]/35 shrink-0"
+                        className="px-2 py-0.5 rounded bg-[#1F242D] text-[9px] font-bold text-[#F8FAFC] border border-[#2A313C] shrink-0"
                       >
                         {block}
                       </span>
@@ -348,7 +348,7 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                 </div>
               </div>
 
-              <div className="p-2.5 rounded-full bg-[#c06cff] text-[#140b1e] group-hover:bg-[#f3ebff] transition-all flex items-center justify-center gap-2 text-xs font-bold shadow-[0_8px_22px_rgba(192,108,255,0.35)] relative z-10">
+              <div className="p-2.5 rounded-full bg-[#D4AF37] text-[#090B0E] group-hover:bg-[#F2D272] transition-all flex items-center justify-center gap-2 text-xs font-bold shadow-[0_8px_18px_rgba(212,175,55,0.18)] relative z-10">
                 <span>Click Laptop to Enter Encrypted Vault</span>
                 <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
               </div>
@@ -357,30 +357,30 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
 
           {/* INTERACTIVE LOGIN SCREEN (Zoomed In) */}
           {isEnteringLogin && (
-            <div className="p-5 sm:p-7 h-[calc(100%-28px)] flex flex-col justify-between font-mono select-none overflow-y-auto bg-gradient-to-b from-[#1c0f2b] via-[#140b1e] to-[#0e0716]">
+            <div className="p-5 sm:p-7 h-[calc(100%-28px)] flex flex-col justify-between font-mono select-none overflow-y-auto bg-gradient-to-b from-[#161A20] via-[#090B0E] to-[#07090C]">
               <div className="space-y-4">
-                <div className="text-center space-y-1 border-b border-[#3e2663] pb-3">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#c06cff]/15 border border-[#c06cff]/40 text-[#c06cff] text-[10px] font-bold uppercase mb-1">
+                <div className="text-center space-y-1 border-b border-[#2A313C] pb-3">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[#F2D272] text-[10px] font-bold uppercase mb-1">
                     <Sparkles className="w-3 h-3" />
                     <span>Vault Authentication</span>
                   </div>
-                  <h3 className="text-xl sm:text-2xl font-display font-bold text-[#f3ebff] tracking-tight">
+                  <h3 className="text-xl sm:text-2xl font-display font-bold text-[#F8FAFC] tracking-tight">
                     Welcome Back to VAULTFORGE
                   </h3>
-                  <p className="text-[11px] text-[#c9a9ff]">
+                  <p className="text-[11px] text-[#A1A9B8]">
                     Authenticate to unwrap your 256-bit Data Encryption Key
                   </p>
                 </div>
 
                 {availableVaults.length === 0 ? (
-                  <div className="p-4 rounded-2xl bg-[#1c0f2b] border border-[#3e2663] text-center space-y-3 text-xs">
-                    <p className="text-[#f3ebff] font-bold">No local vaults found on this device.</p>
-                    <p className="text-[#c9a9ff] text-[11px]">
+                  <div className="p-4 rounded-2xl bg-[#161A20] border border-[#2A313C] text-center space-y-3 text-xs">
+                    <p className="text-[#F8FAFC] font-bold">No local vaults found on this device.</p>
+                    <p className="text-[#A1A9B8] text-[11px]">
                       Create a new encrypted vault or sign in with Google to sync an existing cloud vault.
                     </p>
                     {!supabaseConfigured && (
                       <p className="text-[10px] text-cyber-warning">
-                        Preview env missing <code className="text-[#f3ebff]">{missingVars.join(', ')}</code> for Cloud Sync.
+                        Preview env missing <code className="text-[#F8FAFC]">{missingVars.join(', ')}</code> for Cloud Sync.
                       </p>
                     )}
                     <div className="flex flex-col gap-2 pt-1">
@@ -390,7 +390,7 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                           requestUiTab('create');
                           onCloseLogin();
                         }}
-                        className="w-full py-2.5 rounded-full bg-[#8a5cf5] hover:bg-[#a077ff] text-[#f3ebff] font-bold flex items-center justify-center gap-2 transition-colors"
+                        className="w-full py-2.5 rounded-full bg-[#D4AF37] hover:bg-[#F2D272] active:bg-[#B8922B] text-[#090B0E] font-bold flex items-center justify-center gap-2 transition-colors"
                       >
                         <span>Next: Create New Encrypted Vault</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -406,7 +406,7 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                           }
                           void signInWithGoogle();
                         }}
-                        className="w-full py-2 rounded-full bg-[#241438] hover:bg-[#2d1946] border border-[#c06cff]/45 text-[#c06cff] font-bold flex items-center justify-center gap-2 transition-colors"
+                        className="w-full py-2 rounded-full bg-[#1F242D] hover:bg-[#272E39] border border-[#667080] hover:border-[#D4AF37] text-[#F2D272] font-bold flex items-center justify-center gap-2 transition-colors"
                       >
                         <Key className="w-3.5 h-3.5" />
                         <span>{cloudUser ? 'Open Cloud Account & Unlock' : 'Continue with Google (Cloud Sync)'}</span>
@@ -417,7 +417,7 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                   <>
                     {availableVaults.length > 1 && (
                       <div className="space-y-1">
-                        <label className="text-[10px] text-[#c9a9ff] font-bold uppercase tracking-wider">
+                        <label className="text-[10px] text-[#A1A9B8] font-bold uppercase tracking-wider">
                           Select Vault:
                         </label>
                         <select
@@ -426,7 +426,7 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                             setSelectedVaultId(e.target.value);
                             setAuthError(null);
                           }}
-                          className="w-full h-9 px-3 bg-[#1c0f2b] border border-[#3e2663] rounded-xl text-xs font-mono text-[#f3ebff] focus:outline-none focus:border-[#c06cff]"
+                          className="w-full h-9 px-3 bg-[#161A20] border border-[#667080] rounded-xl text-xs font-mono text-[#F8FAFC] focus:outline-none focus:border-[#D4AF37]"
                         >
                           {availableVaults.map((v) => (
                             <option key={v.id} value={v.id}>
@@ -437,7 +437,7 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                       </div>
                     )}
 
-                    <div className="flex gap-1.5 p-1 bg-[#1c0f2b] rounded-xl border border-[#3e2663]">
+                    <div className="flex gap-1.5 p-1 bg-[#161A20] rounded-xl border border-[#2A313C]">
                       <button
                         type="button"
                         onClick={() => {
@@ -446,8 +446,8 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                         }}
                         className={`flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                           activeAuthTab === 'password'
-                            ? 'bg-[#2d1946] text-[#c06cff] border border-[#c06cff]/40 shadow-cyber-sm'
-                            : 'text-[#c9a9ff] hover:text-[#f3ebff]'
+                            ? 'bg-[#272E39] text-[#F2D272] border border-[#D4AF37] shadow-cyber-sm'
+                            : 'text-[#A1A9B8] hover:text-[#F8FAFC]'
                         }`}
                       >
                         <Key className="w-3.5 h-3.5" />
@@ -462,8 +462,8 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                         }}
                         className={`flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                           activeAuthTab === 'recovery'
-                            ? 'bg-[#2d1946] text-cyber-warning border border-cyber-warning/40 shadow-cyber-sm'
-                            : 'text-[#c9a9ff] hover:text-[#f3ebff]'
+                            ? 'bg-[#272E39] text-cyber-warning border border-cyber-warning shadow-cyber-sm'
+                            : 'text-[#A1A9B8] hover:text-[#F8FAFC]'
                         }`}
                       >
                         <Shield className="w-3.5 h-3.5" />
@@ -475,11 +475,11 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                       <form onSubmit={handlePasswordUnlock} className="space-y-3">
                         <div className="space-y-1">
                           <div className="flex justify-between text-[11px]">
-                            <span className="text-[#c9a9ff] uppercase font-bold">Master Password</span>
+                            <span className="text-[#A1A9B8] uppercase font-bold">Master Password</span>
                             <button
                               type="button"
                               onClick={() => setActiveAuthTab('recovery')}
-                              className="text-[#c06cff] hover:underline"
+                              className="text-[#F2D272] hover:underline"
                             >
                               Lost password?
                             </button>
@@ -494,13 +494,13 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                               }}
                               placeholder="Enter your master password..."
                               required
-                              className="w-full h-10 px-3 pr-10 rounded-xl bg-[#140b1e] border border-[#3e2663] text-[#f3ebff] text-xs focus:border-[#c06cff] focus:outline-none"
+                              className="w-full h-10 px-3 pr-10 rounded-xl bg-[#090B0E] border border-[#667080] text-[#F8FAFC] placeholder:text-[#949CAA] text-xs focus:border-[#D4AF37] focus:outline-none"
                               autoFocus
                             />
                             <button
                               type="button"
                               onClick={() => setShowPassword(!showPassword)}
-                              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#c9a9ff] hover:text-[#f3ebff]"
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A1A9B8] hover:text-[#F8FAFC]"
                             >
                               {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                             </button>
@@ -510,7 +510,7 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                         <button
                           type="submit"
                           disabled={isUnlocking || !password}
-                          className="w-full h-11 rounded-full bg-[#8a5cf5] hover:bg-[#a077ff] disabled:opacity-50 text-[#f3ebff] font-bold text-xs flex items-center justify-center gap-2 shadow-cyber-sm transition-all"
+                          className="w-full h-11 rounded-full bg-[#D4AF37] hover:bg-[#F2D272] active:bg-[#B8922B] disabled:opacity-45 disabled:cursor-not-allowed text-[#090B0E] font-bold text-xs flex items-center justify-center gap-2 shadow-cyber-sm transition-all"
                         >
                           {isUnlocking ? (
                             <>
@@ -534,7 +534,7 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                           <button
                             type="button"
                             onClick={() => setActiveAuthTab('password')}
-                            className="text-[#c06cff] hover:underline"
+                            className="text-[#F2D272] hover:underline"
                           >
                             Use password
                           </button>
@@ -547,12 +547,12 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                           }}
                           placeholder="Paste 64-char hex or hyphenated recovery key..."
                           rows={2}
-                          className="w-full p-2.5 rounded-xl bg-[#140b1e] border border-[#3e2663] text-[#f3ebff] text-xs font-mono focus:border-cyber-warning focus:outline-none resize-none"
+                          className="w-full p-2.5 rounded-xl bg-[#090B0E] border border-[#667080] text-[#F8FAFC] placeholder:text-[#949CAA] text-xs font-mono focus:border-cyber-warning focus:outline-none resize-none"
                         />
                         <button
                           type="submit"
                           disabled={isUnlocking || !recoveryInput}
-                          className="w-full h-10 rounded-full bg-cyber-warning hover:bg-cyber-warning/90 disabled:opacity-50 text-black font-bold text-xs flex items-center justify-center gap-2 shadow-cyber transition-all"
+                          className="w-full h-10 rounded-full bg-cyber-warning hover:bg-cyber-warning/90 disabled:opacity-45 disabled:cursor-not-allowed text-[#090B0E] font-bold text-xs flex items-center justify-center gap-2 shadow-cyber transition-all"
                         >
                           <Unlock className="w-4 h-4" />
                           <span>Unwrap with Recovery Key</span>
@@ -560,7 +560,7 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                       </form>
                     )}
 
-                    <p className="text-[10px] text-[#c9a9ff] text-center">
+                    <p className="text-[10px] text-[#A1A9B8] text-center">
                       Zero-knowledge: losing both your Master Password and Recovery Key means your data cannot be recovered.
                     </p>
                     <div className="flex items-center justify-between gap-2 pt-1 text-[11px]">
@@ -571,7 +571,7 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                           requestCloudAuthModal(true);
                           onCloseLogin();
                         }}
-                        className="text-[#c06cff] hover:underline"
+                        className="text-[#F2D272] hover:underline"
                       >
                         {cloudUser ? `Cloud: ${cloudUser.email || 'Connected'}` : 'Continue with Google / Cloud'}
                       </button>
@@ -581,7 +581,7 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                           requestUiTab('create');
                           onCloseLogin();
                         }}
-                        className="text-[#c9a9ff] hover:text-[#f3ebff]"
+                        className="text-[#A1A9B8] hover:text-[#F8FAFC]"
                       >
                         Create New Vault →
                       </button>
@@ -597,12 +597,12 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
                 )}
               </div>
 
-              <div className="pt-3 border-t border-[#3e2663] flex items-center justify-between text-[10px] text-[#c9a9ff]">
-                <span className="text-[#c06cff]">Protected by libsodium WebAssembly</span>
+              <div className="pt-3 border-t border-[#2A313C] flex items-center justify-between text-[10px] text-[#A1A9B8]">
+                <span className="text-[#D4AF37]">Protected by libsodium WebAssembly</span>
                 <button
                   type="button"
                   onClick={onCloseLogin}
-                  className="hover:text-[#f3ebff] transition-colors underline"
+                  className="hover:text-[#F8FAFC] transition-colors underline"
                 >
                   Return to Website
                 </button>
@@ -614,10 +614,10 @@ export const CyberLaptopHero: React.FC<CyberLaptopHeroProps> = ({
         {/* Laptop Base Deck */}
         {!isEnteringLogin && (
           <div className="relative">
-            <div className="h-3.5 sm:h-4 mx-8 sm:mx-14 bg-gradient-to-r from-[#140b1e] via-[#2d1946] to-[#140b1e] border-x border-[#c06cff]/40" />
-            <div className="h-9 sm:h-12 bg-gradient-to-b from-[#241438] via-[#1c0f2b] to-[#140b1e] rounded-b-2xl sm:rounded-b-3xl border-2 border-t-0 border-[#140b1e] shadow-[0_18px_32px_rgba(20,11,30,0.75)] relative flex items-center justify-center">
-              <div className="w-24 sm:w-32 h-5 sm:h-7 rounded-lg bg-[#140b1e] border border-[#3e2663] shadow-inner" />
-              <div className="absolute bottom-1 inset-x-12 sm:inset-x-24 h-0.5 bg-gradient-to-r from-transparent via-[#c06cff] to-transparent shadow-[0_0_10px_#c06cff]" />
+            <div className="h-3.5 sm:h-4 mx-8 sm:mx-14 bg-gradient-to-r from-[#090B0E] via-[#1F242D] to-[#090B0E] border-x border-[#D4AF37]/30" />
+            <div className="h-9 sm:h-12 bg-gradient-to-b from-[#1F242D] via-[#161A20] to-[#090B0E] rounded-b-2xl sm:rounded-b-3xl border-2 border-t-0 border-[#2A313C] shadow-[0_18px_32px_rgba(5,6,8,0.85)] relative flex items-center justify-center">
+              <div className="w-24 sm:w-32 h-5 sm:h-7 rounded-lg bg-[#090B0E] border border-[#2A313C] shadow-inner" />
+              <div className="absolute bottom-1 inset-x-12 sm:inset-x-24 h-0.5 bg-gradient-to-r from-transparent via-[#D4AF37]/75 to-transparent shadow-[0_0_8px_rgba(212,175,55,0.18)]" />
             </div>
           </div>
         )}

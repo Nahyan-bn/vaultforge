@@ -22,9 +22,9 @@ export const EncryptionPipeline: React.FC<PipelineProps> = ({ activeStep = 3 }) 
       title: 'Argon2id KDF',
       subtitle: '16-byte random salt',
       icon: Cpu,
-      color: 'text-cyber-violet',
-      border: 'border-cyber-violet/40',
-      bg: 'bg-cyber-violet/10',
+      color: 'text-cyber-accentLight',
+      border: 'border-cyber-accentLight/40',
+      bg: 'bg-cyber-accentLight/10',
       details: 'Memory-hard computation (32-64MB RAM, t=2..3)'
     },
     {

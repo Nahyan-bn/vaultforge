@@ -225,7 +225,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="hidden md:flex items-center justify-center font-mono text-[15px] font-medium tracking-[0.42em] text-[#f3ebff] hover:text-[#c06cff] transition-colors uppercase"
+            className="hidden md:flex items-center justify-center font-mono text-[15px] font-medium tracking-[0.42em] text-[#F8FAFC] hover:text-[#F2D272] transition-colors uppercase"
           >
             VAULTFORGE
           </button>
@@ -293,31 +293,31 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
 
         {/* Mobile Drawer */}
         {mobileMenuOpen && (
-          <div className="md:hidden bg-[#000000] border-b border-white/15 px-5 py-5 space-y-4">
+          <div className="md:hidden bg-[#050608] border-b border-[#2A313C] px-5 py-5 space-y-4">
             <div className="flex flex-col gap-3 text-left">
               <button
                 type="button"
                 onClick={() => scrollToSection('capabilities')}
-                className="text-base font-semibold text-[#f3ebff] text-left"
+                className="text-base font-semibold text-[#F8FAFC] text-left"
               >
                 Capabilities
               </button>
               <button
                 type="button"
                 onClick={() => scrollToSection('process')}
-                className="text-base font-semibold text-[#f3ebff] text-left"
+                className="text-base font-semibold text-[#F8FAFC] text-left"
               >
                 Process
               </button>
               <button
                 type="button"
                 onClick={() => scrollToSection('about')}
-                className="text-base font-semibold text-[#f3ebff] text-left"
+                className="text-base font-semibold text-[#F8FAFC] text-left"
               >
                 About
               </button>
             </div>
-            <div className="pt-2 flex flex-wrap gap-3 border-t border-white/10">
+            <div className="pt-2 flex flex-wrap gap-3 border-t border-[#2A313C]">
               <button
                 type="button"
                 onClick={() => {
@@ -335,7 +335,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                   setMobileMenuOpen(false);
                   onNavigate('create');
                 }}
-                className="vf-pill-outline flex-1 justify-center !bg-[#c06cff] !text-[#140b1e] !border-[#c06cff]"
+                className="vf-pill-outline flex-1 justify-center !bg-[#D4AF37] !text-[#090B0E] !border-[#D4AF37]"
               >
                 <span>Create Vault</span>
                 <ArrowUpRight className="w-4 h-4" />
@@ -346,20 +346,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
       </header>
 
       {/* =================================================================== */}
-      {/* 2. FULL-BLEED ORCHID HERO WITH 3D HOVERING LOGIN LAPTOP CENTERPIECE */}
+      {/* 2. MATTE BLACK & ASH HERO WITH 3D HOVERING LOGIN LAPTOP             */}
       {/* =================================================================== */}
-      <section className="vf-halftone bg-[#c06cff] text-[#140b1e] pt-[122px] md:pt-[138px]">
+      <section className="vf-hero-matte vf-halftone text-[#F8FAFC] pt-[122px] md:pt-[138px]">
         <div className="vf-shell pb-10 md:pb-14">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-6">
             <div className="space-y-5 max-w-4xl">
-              <p className="vf-eyebrow text-[#140b1e]/85">
+              <p className="vf-eyebrow text-[#F2D272]">
                 ZERO-KNOWLEDGE PASSWORD MANAGER · LOCAL-FIRST CRYPTO
               </p>
 
-              <h1 className="vf-hero-title font-bold text-[#140b1e]">
+              <h1 className="vf-hero-title font-bold text-[#F8FAFC]">
                 Make your vault{' '}
                 <span className="block sm:inline">impossible to</span>{' '}
-                <em className="vf-serif-em text-[#f3ebff] block sm:inline">
+                <em className="vf-serif-em vf-gold-metal-text block sm:inline">
                   crack open.
                 </em>
               </h1>
@@ -371,14 +371,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                   <span>Zero Server Keys</span>
                 </div>
               </div>
-              <p className="text-[17px] leading-snug text-[#140b1e] font-medium">
+              <p className="text-[17px] leading-snug text-[#A1A9B8] font-medium">
                 Client-side Argon2id key derivation, XChaCha20-Poly1305 record sealing, and Web Worker DEK isolation—hover or click the workstation below to enter.
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setIsEnteringLogin(true)}
-                  className="vf-pill-ink"
+                  className="vf-gold-metal"
                 >
                   <span>Enter Encrypted Vault</span>
                   <ArrowUpRight className="w-4 h-4" />
@@ -386,7 +386,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={() => onNavigate('create')}
-                  className="vf-pill-coral-outline"
+                  className="vf-pill-ash-outline"
                 >
                   <span>Create Vault</span>
                   <ArrowUpRight className="w-4 h-4" />
@@ -406,26 +406,26 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
           </div>
 
           {/* Hero Bottom Spec Bar */}
-          <div className="mt-8 pt-5 border-t border-[#140b1e]/25 grid grid-cols-1 sm:grid-cols-3 gap-4 text-[15px] font-semibold text-[#140b1e]">
+          <div className="mt-8 pt-5 border-t border-[#2A313C] grid grid-cols-1 sm:grid-cols-3 gap-4 text-[15px] font-semibold text-[#A1A9B8]">
             <div>Argon2id13 · 19–64 MiB memory-hard derivation</div>
             <div className="sm:text-center">XChaCha20-Poly1305 · 192-bit CSPRNG nonces</div>
             <div className="sm:text-right">Web Worker · Zero DEK/KEK on main thread</div>
           </div>
         </div>
 
-        {/* Full-bleed Dark Marquee Band */}
-        <div className="bg-[#140b1e] text-[#f3ebff] py-5 border-y border-[#7c4dff]/30 overflow-hidden">
+        {/* Full-bleed Ash Marquee Band */}
+        <div className="bg-[#161A20] text-[#F8FAFC] py-5 border-y border-[#2A313C] overflow-hidden relative z-10">
           <div className="vf-marquee-track">
             {[...HERO_MARQUEE_WORDS, ...HERO_MARQUEE_WORDS, ...HERO_MARQUEE_WORDS].map((item, idx) => (
               <span key={idx} className="inline-flex items-center">
                 <span
                   className={`vf-marquee-word px-5 ${
-                    item.italic ? 'vf-serif-em text-[#f3ebff]' : 'font-bold tracking-[-0.05em]'
+                    item.italic ? 'vf-serif-em text-[#F2D272]' : 'font-bold tracking-[-0.05em]'
                   }`}
                 >
                   {item.text}
                 </span>
-                <span className="text-[#c06cff] text-xl px-1">✦</span>
+                <span className="text-[#D4AF37] text-xl px-1">✦</span>
               </span>
             ))}
           </div>
@@ -435,17 +435,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
       {/* =================================================================== */}
       {/* 3. FOUNDATION INTRO + CRYPTOGRAPHIC PADLOCK CALLOUT                 */}
       {/* =================================================================== */}
-      <section id="about" className="bg-[#140b1e] py-24 md:py-32">
+      <section id="about" className="bg-[#090B0E] py-24 md:py-32">
         <div className="vf-shell grid grid-cols-1 lg:grid-cols-[240px_1fr_300px] gap-10 lg:gap-12 items-center">
-          <div className="vf-eyebrow text-[#8a5cf5] self-start pt-2">THE FOUNDATION</div>
+          <div className="vf-eyebrow text-[#D4AF37] self-start pt-2">THE FOUNDATION</div>
 
           <div className="space-y-8">
-            <h2 className="vf-foundation-title font-bold text-[#c9a9ff]">
+            <h2 className="vf-foundation-title font-bold text-[#F8FAFC]">
               Security that has to{' '}
-              <em className="vf-serif-em text-[#c06cff]">earn its keep.</em>
+              <em className="vf-serif-em text-[#F2D272]">earn its keep.</em>
             </h2>
 
-            <div className="space-y-5 max-w-2xl text-[19px] md:text-[20px] leading-relaxed text-[#c9a9ff]/90">
+            <div className="space-y-5 max-w-2xl text-[19px] md:text-[20px] leading-relaxed text-[#A1A9B8]">
               <p>
                 VaultForge is a local-first password vault built on a strict privilege boundary: cloud authentication verifies identity only, never unlocking or decrypting your records.
               </p>
@@ -456,10 +456,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
           </div>
 
           {/* Local Custom Padlock Visual */}
-          <div className="p-6 rounded-3xl bg-[#1c0f2b] border border-[#3e2663] flex flex-col items-center text-center space-y-3 shadow-cyber">
+          <div className="p-6 rounded-3xl bg-[#1F242D] border border-[#2A313C] flex flex-col items-center text-center space-y-3 shadow-cyber">
             <CryptographicPadlockArt className="w-48 h-auto" />
-            <div className="vf-eyebrow text-[#b99aff]">POLY1305 SEALED</div>
-            <p className="text-xs text-[#c9a9ff]/80 leading-relaxed">
+            <div className="vf-eyebrow text-[#F2D272]">POLY1305 SEALED</div>
+            <p className="text-xs text-[#A1A9B8] leading-relaxed">
               Single-bit ciphertext or AAD tampering immediately fails authentication before plaintext ever surfaces.
             </p>
           </div>
@@ -469,15 +469,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
       {/* =================================================================== */}
       {/* 4. PROOF METRICS GRID (5-COLUMN TABLE DIVIDERS)                     */}
       {/* =================================================================== */}
-      <section className="bg-[#140b1e] pb-24 md:pb-32">
+      <section className="bg-[#090B0E] pb-24 md:pb-32">
         <div className="vf-shell">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.15fr_repeat(4,1fr)] border-t border-[#a586ff]/30">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.15fr_repeat(4,1fr)] border-t border-[rgba(212,175,55,0.25)]">
             <div className="py-8 lg:pr-8 space-y-4">
-              <div className="vf-eyebrow text-[#8a5cf5]">[ VERIFIED SPEC ]</div>
-              <h2 className="vf-proof-title font-bold text-[#f3ebff]">
+              <div className="vf-eyebrow text-[#D4AF37]">[ VERIFIED SPEC ]</div>
+              <h2 className="vf-proof-title font-bold text-[#F8FAFC]">
                 Numbers you can check.
               </h2>
-              <p className="text-[15px] text-[#c9a9ff]/75 leading-relaxed">
+              <p className="text-[15px] text-[#A1A9B8] leading-relaxed">
                 Every primitive, floor, and isolation boundary below is enforced directly in client crypto and PostgreSQL RLS.
               </p>
             </div>
@@ -502,12 +502,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             ].map((col, idx) => (
               <div
                 key={idx}
-                className="py-8 sm:pl-6 lg:px-6 border-t sm:border-t-0 lg:border-l border-[#a586ff]/30 space-y-3"
+                className="py-8 sm:pl-6 lg:px-6 border-t sm:border-t-0 lg:border-l border-[rgba(212,175,55,0.25)] space-y-3"
               >
-                <strong className="vf-proof-stat block font-bold text-[#b99aff]">
+                <strong className="vf-proof-stat block font-bold text-[#F2D272]">
                   {col.stat}
                 </strong>
-                <p className="text-[15px] text-[#c9a9ff]/75 leading-relaxed">{col.desc}</p>
+                <p className="text-[15px] text-[#A1A9B8] leading-relaxed">{col.desc}</p>
               </div>
             ))}
           </div>
@@ -520,25 +520,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
       <section
         id="capabilities"
         onWheel={handleWheelCapabilities}
-        className="vf-studio-bg min-h-[680px] py-24 md:py-28 flex items-center border-y border-[#7c4dff]/30"
+        className="vf-studio-bg min-h-[680px] py-24 md:py-28 flex items-center border-y border-[#2A313C]"
       >
         <div className="vf-studio-ring hidden lg:block" aria-hidden="true" />
-        <div className="vf-studio-grid absolute inset-0 pointer-events-none opacity-25" />
+        <div className="vf-studio-grid absolute inset-0 pointer-events-none opacity-40" />
 
         <div className="vf-shell grid grid-cols-1 lg:grid-cols-[0.8fr_1.2fr] gap-12 items-center">
           <div className="space-y-6">
-            <div className="vf-eyebrow text-[#ffb27a]">[ WHAT IT DOES ]</div>
-            <h2 className="vf-cap-title font-bold text-[#f3ebff]">
+            <div className="vf-eyebrow text-[#F2D272]">[ WHAT IT DOES ]</div>
+            <h2 className="vf-cap-title font-bold text-[#F8FAFC]">
               Eight layers. One goal: zero leaks.
             </h2>
 
-            <div className="p-5 rounded-2xl bg-[#140b1e]/80 border border-[#a586ff]/30 backdrop-blur-md space-y-3 max-w-md">
-              <div className="vf-eyebrow text-[#c06cff]">{activeCap.tag}</div>
-              <p className="text-[15px] text-[#f3ebff]/90 leading-relaxed">{activeCap.summary}</p>
+            <div className="p-5 rounded-2xl bg-[#161A20]/90 border border-[#343C49] backdrop-blur-md space-y-3 max-w-md">
+              <div className="vf-eyebrow text-[#D4AF37]">{activeCap.tag}</div>
+              <p className="text-[15px] text-[#F8FAFC]/90 leading-relaxed">{activeCap.summary}</p>
               <button
                 type="button"
                 onClick={() => onNavigate(activeCap.tab)}
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#b99aff] hover:text-[#f3ebff] transition-colors"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F2D272] hover:text-[#F8FAFC] transition-colors"
               >
                 <span>Open feature in workspace</span>
                 <ArrowUpRight className="w-4 h-4" />
@@ -554,7 +554,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             {CAPABILITIES.map((cap, idx) => {
               const dist = Math.abs(idx - activeCapIndex);
               const isSelected = dist === 0;
-              const opacity = isSelected ? 1 : dist === 1 ? 0.52 : dist === 2 ? 0.28 : 0.14;
+              const opacity = isSelected ? 1 : dist === 1 ? 0.56 : dist === 2 ? 0.32 : 0.16;
               const scale = isSelected ? 1.03 : Math.max(0.86, 1 - dist * 0.045);
               const blur = isSelected ? 0 : Math.min(2.2, dist * 0.65);
 
@@ -568,8 +568,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                   onMouseEnter={() => setActiveCapIndex(idx)}
                   className={`vf-wheel-item w-full text-left py-2.5 px-4 rounded-xl flex items-center justify-between gap-4 border ${
                     isSelected
-                      ? 'border-[#b99aff]/45 bg-[#140b1e]/55 text-[#f3ebff]'
-                      : 'border-transparent text-[#c9a9ff]'
+                      ? 'border-[rgba(212,175,55,0.40)] bg-[#1F242D]/85 text-[#F8FAFC]'
+                      : 'border-transparent text-[#A1A9B8]'
                   }`}
                   style={{
                     opacity,
@@ -580,7 +580,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                   <span className="vf-wheel-label font-bold tracking-[-0.045em]">
                     {cap.title}
                   </span>
-                  <span className="vf-eyebrow text-[#b99aff] shrink-0 hidden sm:inline">
+                  <span className="vf-eyebrow text-[#D4AF37] shrink-0 hidden sm:inline">
                     0{idx + 1}
                   </span>
                 </button>
@@ -593,19 +593,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
       {/* =================================================================== */}
       {/* 6. HOW IT WORKS / 3-STAGE VERTICAL TIMELINE WITH LOCKER ARTWORK     */}
       {/* =================================================================== */}
-      <section id="process" className="bg-[#140b1e] pt-24 md:pt-32 pb-20 relative">
+      <section id="process" className="bg-[#090B0E] pt-24 md:pt-32 pb-20 relative">
         <div className="vf-shell">
-          <div className="grid grid-cols-1 lg:grid-cols-[0.75fr_1.25fr] gap-8 pb-20 border-b border-[#7c4dff]/25">
-            <div className="vf-eyebrow text-[#8a5cf5] pt-2">[ HOW IT WORKS ]</div>
-            <h2 className="vf-process-title font-bold text-[#c9a9ff]">
+          <div className="grid grid-cols-1 lg:grid-cols-[0.75fr_1.25fr] gap-8 pb-20 border-b border-[#2A313C]">
+            <div className="vf-eyebrow text-[#D4AF37] pt-2">[ HOW IT WORKS ]</div>
+            <h2 className="vf-process-title font-bold text-[#F8FAFC]">
               Seal locally first.{' '}
-              <em className="vf-serif-em text-[#f3ebff]">Sync only ciphertext.</em>
+              <em className="vf-serif-em text-[#F2D272]">Sync only ciphertext.</em>
             </h2>
           </div>
 
           <div className="relative pt-16 space-y-20 md:space-y-28">
             <div
-              className="hidden md:block absolute left-1/2 top-16 bottom-12 w-px -translate-x-1/2 bg-gradient-to-b from-[#c06cff] via-[#8a5cf5] to-[#7c4dff]/20"
+              className="hidden md:block absolute left-1/2 top-16 bottom-12 w-px -translate-x-1/2 bg-gradient-to-b from-[#D4AF37] via-[#B8922B] to-[#2A313C]"
               aria-hidden="true"
             />
 
@@ -637,11 +637,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             ].map((stage) => {
               const copyBlock = (
                 <div className="space-y-4">
-                  <div className="vf-eyebrow text-[#c06cff]">{stage.tag}</div>
-                  <h3 className="vf-stage-title font-bold text-[#f3ebff]">
+                  <div className="vf-eyebrow text-[#D4AF37]">{stage.tag}</div>
+                  <h3 className="vf-stage-title font-bold text-[#F8FAFC]">
                     {stage.title}
                   </h3>
-                  <p className="text-[18px] leading-relaxed text-[#c9a9ff]/85 max-w-lg">
+                  <p className="text-[18px] leading-relaxed text-[#A1A9B8] max-w-lg">
                     {stage.desc}
                   </p>
                 </div>
@@ -649,7 +649,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
 
               const visualBlock = (
                 <div className="flex items-center justify-center">
-                  <div className="vf-float-slow w-full max-w-[350px] rounded-3xl bg-[#1c0f2b] border border-[#7c4dff]/35 flex flex-col items-center justify-center p-6 relative overflow-hidden shadow-cyber">
+                  <div className="vf-float-slow w-full max-w-[350px] rounded-3xl bg-[#161A20] border border-[#2A313C] hover:border-[rgba(212,175,55,0.40)] transition-colors flex flex-col items-center justify-center p-6 relative overflow-hidden shadow-cyber">
                     <div className="vf-stage-dot-grid absolute inset-0 opacity-20" />
                     {stage.artwork}
                   </div>
@@ -661,7 +661,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                   key={stage.num}
                   className="grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-24 items-center relative"
                 >
-                  <div className="hidden md:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[54px] h-[54px] rounded-full bg-[#c06cff] text-[#140b1e] font-mono text-sm font-bold items-center justify-center shadow-[0_0_0_9px_rgba(192,108,255,0.22)] z-10">
+                  <div className="hidden md:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[54px] h-[54px] rounded-full bg-[#1F242D] border-2 border-[#D4AF37] text-[#F2D272] font-mono text-sm font-bold items-center justify-center shadow-[0_0_0_8px_rgba(212,175,55,0.12)] z-10">
                     {stage.num}
                   </div>
 
@@ -683,31 +683,31 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* Smooth Wave Transition */}
-      <div className="bg-[#140b1e] overflow-hidden leading-none" aria-hidden="true">
+      {/* Smooth Wave Transition (matches Section 7 #161A20 bg seamlessly) */}
+      <div className="bg-[#090B0E] overflow-hidden leading-none" aria-hidden="true">
         <svg viewBox="0 0 1440 72" className="w-full h-12 md:h-16 block" preserveAspectRatio="none">
           <path
-            fill="#8a5cf5"
+            fill="#161A20"
             d="M0,42 C240,92 480,-12 720,38 C960,88 1200,4 1440,42 L1440,72 L0,72 Z"
           />
         </svg>
       </div>
 
       {/* =================================================================== */}
-      {/* 7. LILAC ARCHITECTURE & STANDARDS MARQUEE                           */}
+      {/* 7. BLENDED ASH ARCHITECTURE & STANDARDS MARQUEE                     */}
       {/* =================================================================== */}
-      <section id="architecture" className="vf-halftone bg-[#8a5cf5] text-[#140b1e] py-20 md:py-28">
+      <section id="architecture" className="vf-halftone bg-[#161A20] text-[#F8FAFC] py-20 md:py-28">
         <div className="vf-shell space-y-4 pb-12">
-          <div className="vf-eyebrow text-[#140b1e]/85">[ PROVEN STANDARDS ]</div>
-          <h2 className="vf-arch-title font-bold text-[#140b1e]">
+          <div className="vf-eyebrow text-[#D4AF37]">[ PROVEN STANDARDS ]</div>
+          <h2 className="vf-arch-title font-bold text-[#F8FAFC]">
             Primitives built to hold under inspection.
           </h2>
-          <p className="text-[18px] text-[#140b1e]/85 max-w-2xl">
+          <p className="text-[18px] text-[#A1A9B8] max-w-2xl">
             Applied libsodium WebAssembly, isolated worker memory, IndexedDB lock serialization, and PostgreSQL row-level enforcement.
           </p>
         </div>
 
-        <div className="bg-[#140b1e] py-10 overflow-hidden relative z-10 border-y border-[#140b1e]">
+        <div className="bg-[#090B0E] py-10 overflow-hidden relative z-10 border-y border-[#2A313C]">
           <div className="vf-marquee-track vf-slow gap-6 px-4">
             {[...STANDARDS_ITEMS, ...STANDARDS_ITEMS].map((item, idx) => (
               <div
@@ -715,14 +715,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 className="vf-primitive-slot mx-3 p-6 flex flex-col justify-between shrink-0"
               >
                 <div className="flex items-center justify-between">
-                  <span className="vf-eyebrow text-[#c06cff]">
+                  <span className="vf-eyebrow text-[#D4AF37]">
                     SPEC 0{(idx % STANDARDS_ITEMS.length) + 1}
                   </span>
-                  <Lock className="w-4 h-4 text-[#b99aff]/70" />
+                  <Lock className="w-4 h-4 text-[#F2D272]/80" />
                 </div>
                 <div>
-                  <div className="text-2xl font-bold text-[#f3ebff] tracking-tight">{item.name}</div>
-                  <div className="text-sm text-[#c9a9ff]/80 mt-1">{item.spec}</div>
+                  <div className="text-2xl font-bold text-[#F8FAFC] tracking-tight">{item.name}</div>
+                  <div className="text-sm text-[#A1A9B8] mt-1">{item.spec}</div>
                 </div>
               </div>
             ))}
@@ -731,21 +731,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
       </section>
 
       {/* =================================================================== */}
-      {/* 8. TILTED RIBBON + STATEMENT + 3 PILLARS                            */}
+      {/* 8. TILTED ASH RIBBON + STATEMENT + 3 PILLARS                        */}
       {/* =================================================================== */}
-      <section className="vf-halftone bg-[#c06cff] text-[#140b1e] pt-10 pb-24 md:pb-32">
-        <div className="bg-[#f3ebff] text-[#140b1e] py-4 border-y-2 border-[#140b1e] -rotate-[2.4deg] scale-105 shadow-[0_12px_26px_-10px_rgba(20,11,30,0.5)] mb-16 md:mb-24 relative z-10 overflow-hidden">
+      <section className="vf-halftone bg-[#090B0E] text-[#F8FAFC] pt-10 pb-24 md:pb-32">
+        <div className="bg-[#1F242D] text-[#F8FAFC] py-4 border-y-2 border-[#D4AF37] -rotate-[2.4deg] scale-105 shadow-[0_12px_26px_-10px_rgba(5,6,8,0.8)] mb-16 md:mb-24 relative z-10 overflow-hidden">
           <div className="vf-marquee-track">
             {Array.from({ length: 8 }).map((_, idx) => (
               <span key={idx} className="inline-flex items-center">
-                <span className="vf-ribbon-word vf-serif-em px-5">
+                <span className="vf-ribbon-word vf-serif-em px-5 text-[#F2D272]">
                   Zero server keys
                 </span>
-                <span className="text-[#8a5cf5] px-1">✦</span>
-                <span className="vf-ribbon-word font-bold tracking-[-0.05em] px-5">
+                <span className="text-[#D4AF37] px-1">✦</span>
+                <span className="vf-ribbon-word font-bold tracking-[-0.05em] px-5 text-[#F8FAFC]">
                   Built to resist leaks
                 </span>
-                <span className="text-[#8a5cf5] px-1">✦</span>
+                <span className="text-[#D4AF37] px-1">✦</span>
               </span>
             ))}
           </div>
@@ -753,13 +753,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
 
         <div className="vf-shell space-y-16">
           <div className="space-y-5 max-w-5xl">
-            <div className="vf-eyebrow text-[#140b1e]/85">[ WHY VAULTFORGE ]</div>
-            <p className="vf-statement-title font-bold text-[#140b1e]">
-              Fewer compromises. Less <em className="vf-serif-em">guesswork.</em> Sovereign security.
+            <div className="vf-eyebrow text-[#D4AF37]">[ WHY VAULTFORGE ]</div>
+            <p className="vf-statement-title font-bold text-[#F8FAFC]">
+              Fewer compromises. Less <em className="vf-serif-em text-[#F2D272]">guesswork.</em> Sovereign security.
             </p>
           </div>
 
-          <div className="pt-8 border-t border-[#140b1e]/35 grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="pt-8 border-t border-[rgba(212,175,55,0.25)] grid grid-cols-1 md:grid-cols-3 gap-8">
             {[
               {
                 label: '01 / NO RECOVERY BACKDOORS',
@@ -771,12 +771,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               },
               {
                 label: '03 / TESTED INVARIANTS',
-                copy: 'Verified across 38 Vitest checks covering crypto isolation, Phase 2 compatibility, AAL2 RLS mocks, breach privacy, and backup dedup.'
+                copy: 'Verified across Vitest suites covering crypto isolation, Phase 2 compatibility, AAL2 RLS mocks, breach privacy, and backup dedup.'
               }
             ].map((p) => (
               <div key={p.label} className="space-y-2.5">
-                <span className="vf-eyebrow block text-[#140b1e]/75">{p.label}</span>
-                <p className="text-[17px] leading-snug text-[#140b1e] font-medium">{p.copy}</p>
+                <span className="vf-eyebrow block text-[#D4AF37]">{p.label}</span>
+                <p className="text-[17px] leading-snug text-[#A1A9B8] font-medium">{p.copy}</p>
               </div>
             ))}
           </div>
@@ -786,20 +786,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
       {/* =================================================================== */}
       {/* 9. FINAL EDITORIAL CTA & FOOTER                                     */}
       {/* =================================================================== */}
-      <footer className="bg-[#140b1e] text-[#c9a9ff] pt-24 pb-12">
+      <footer className="bg-[#161A20] border-t border-[#2A313C] text-[#A1A9B8] pt-24 pb-12">
         <div className="vf-shell">
           <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_0.75fr] gap-12 items-end pb-16">
             <div className="space-y-7">
-              <div className="vf-eyebrow text-[#8a5cf5]">[ READY WHEN YOU ARE ]</div>
-              <h2 className="vf-footer-title font-bold text-[#c9a9ff]">
+              <div className="vf-eyebrow text-[#D4AF37]">[ READY WHEN YOU ARE ]</div>
+              <h2 className="vf-footer-title font-bold text-[#F8FAFC]">
                 Take back your{' '}
-                <em className="vf-serif-em text-[#b99aff] block sm:inline">credentials.</em>
+                <em className="vf-serif-em text-[#F2D272] block sm:inline">credentials.</em>
               </h2>
               <div className="flex flex-wrap gap-3.5 pt-2">
                 <button
                   type="button"
                   onClick={() => onNavigate('create')}
-                  className="vf-pill-outline !px-7 !py-3.5 !text-[15px]"
+                  className="rounded-full px-7 py-3.5 text-[15px] font-bold bg-[#D4AF37] hover:bg-[#F2D272] active:bg-[#B8922B] text-[#090B0E] inline-flex items-center gap-2 transition-colors"
                 >
                   <span>Create your vault</span>
                   <ArrowUpRight className="w-4 h-4" />
@@ -807,7 +807,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={() => setIsEnteringLogin(true)}
-                  className="vf-pill-outline !px-6 !py-3.5 !text-[15px] !border-[#7c4dff]/50 !text-[#b99aff]"
+                  className="vf-pill-outline !px-6 !py-3.5 !text-[15px]"
                 >
                   <span>Unlock existing</span>
                   <ArrowUpRight className="w-4 h-4" />
@@ -820,7 +820,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={() => onNavigate('create')}
-                  className="text-[#b99aff] underline underline-offset-4 hover:text-[#f3ebff] inline-flex items-center gap-1"
+                  className="text-[#F2D272] underline underline-offset-4 hover:text-[#F8FAFC] inline-flex items-center gap-1"
                 >
                   <span>Initialize New Vault</span>
                   <ArrowUpRight className="w-4 h-4" />
@@ -830,7 +830,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={() => setIsEnteringLogin(true)}
-                  className="text-[#b99aff] underline underline-offset-4 hover:text-[#f3ebff] inline-flex items-center gap-1"
+                  className="text-[#F2D272] underline underline-offset-4 hover:text-[#F8FAFC] inline-flex items-center gap-1"
                 >
                   <span>Sign In / Cloud Sync</span>
                   <ArrowUpRight className="w-4 h-4" />
@@ -840,21 +840,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={() => scrollToSection('capabilities')}
-                  className="text-[#b99aff] underline underline-offset-4 hover:text-[#f3ebff] inline-flex items-center gap-1"
+                  className="text-[#F2D272] underline underline-offset-4 hover:text-[#F8FAFC] inline-flex items-center gap-1"
                 >
                   <span>Inspect Capabilities</span>
                   <ArrowUpRight className="w-4 h-4" />
                 </button>
               </div>
-              <div className="text-[#c9a9ff]/75 text-base pt-1">
+              <div className="text-[#A1A9B8] text-base pt-1">
                 Zero-Knowledge · WebAssembly + Supabase RLS
               </div>
             </div>
           </div>
 
-          <div className="pt-7 border-t border-[#a586ff]/30 flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-[13px] text-[#c9a9ff]/75">
+          <div className="pt-7 border-t border-[#2A313C] flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-[13px] text-[#A1A9B8]">
             <div className="flex items-center gap-4">
-              <span className="tracking-[0.28em] text-[#f3ebff] font-bold">VAULTFORGE</span>
+              <span className="tracking-[0.28em] text-[#F8FAFC] font-bold">VAULTFORGE</span>
               <span>© 2026 VAULTFORGE</span>
             </div>
             <div>Argon2id · XChaCha20-Poly1305 · Local-First</div>

@@ -104,7 +104,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
         <button
           onClick={toggleCollapsed}
-          className={`p-1.5 rounded-lg bg-cyber-card hover:bg-cyber-elevated text-cyber-muted hover:text-cyber-cyan border border-cyber-border transition-colors ${
+          className={`p-1.5 rounded-lg bg-cyber-card hover:bg-cyber-elevated text-cyber-muted hover:text-cyber-accentLight border border-cyber-borderInput transition-colors ${
             isCollapsed ? 'mx-auto' : ''
           }`}
           title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
@@ -198,7 +198,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
               {isCollapsed && (
                 <div className="fixed left-20 z-50 ml-2 hidden group-hover:flex flex-col p-2.5 rounded-xl bg-cyber-bgSecondary border border-cyber-cyan/40 shadow-2xl backdrop-blur-md pointer-events-none min-w-[180px] max-w-[240px]">
-                  <span className="text-xs font-bold text-white font-mono">{item.label}</span>
+                  <span className="text-xs font-bold text-cyber-text font-mono">{item.label}</span>
                   {item.description && (
                     <p className="text-[10px] text-cyber-muted mt-1 font-sans">{item.description}</p>
                   )}
@@ -215,7 +215,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           onClick={() => onOpenCloudAuth?.()}
           className={`w-full flex items-center ${
             isCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3'
-          } py-2 rounded-lg text-xs font-mono bg-cyber-card/60 hover:bg-cyber-card border border-cyber-border hover:border-cyber-cyan/40 text-cyber-cyan transition-colors`}
+          } py-2 rounded-lg text-xs font-mono bg-cyber-card/80 hover:bg-cyber-card border border-cyber-borderInput hover:border-cyber-accent text-cyber-accentLight transition-colors`}
           title={cloudUser ? `Cloud Sync: ${cloudUser.email || cloudUser.id}` : 'Google / Cloud Account'}
         >
           <Cloud className="w-4 h-4 shrink-0" />

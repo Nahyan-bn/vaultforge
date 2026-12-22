@@ -155,7 +155,7 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({
     <div className="max-w-md mx-auto py-8 font-mono space-y-4">
       <div className="text-center mb-4">
         <VaultForgeLogo size="lg" className="justify-center mb-3" />
-        <h2 className="text-2xl font-display font-bold text-white tracking-tight">
+        <h2 className="text-2xl font-display font-bold text-cyber-text tracking-tight">
           Unlock Encrypted Vault
         </h2>
         <p className="text-xs text-cyber-muted mt-1">
@@ -170,7 +170,7 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({
             <Cloud className={`w-4 h-4 shrink-0 ${cloudUser ? 'text-cyber-cyan' : 'text-cyber-muted'}`} />
             <div className="min-w-0">
               <p className="text-[10px] text-cyber-muted uppercase">Step 1 · Cloud Account (Optional)</p>
-              <p className="text-white font-bold truncate">
+              <p className="text-cyber-text font-bold truncate">
                 {cloudUser ? cloudUser.email || cloudUser.id : 'Not signed in (Local-Only Mode)'}
               </p>
             </div>
@@ -179,7 +179,7 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({
             <button
               type="button"
               onClick={onOpenCloudAuth}
-              className="px-3 py-1.5 rounded-lg bg-cyber-bg hover:bg-cyber-elevated border border-cyber-border text-cyber-cyan text-[11px] font-bold shrink-0"
+              className="px-3 py-1.5 rounded-lg bg-cyber-bg hover:bg-cyber-elevated border border-cyber-borderInput text-cyber-accentLight text-[11px] font-bold shrink-0"
             >
               {cloudUser ? 'Account' : 'Email Sign In'}
             </button>
@@ -190,7 +190,7 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({
           <div className="space-y-2 pt-1 border-t border-cyber-border/50">
             {!supabaseConfigured && (
               <p className="text-[10px] text-cyber-warning leading-relaxed">
-                Missing <code className="text-white">{missingEnvVars.join(', ')}</code> in this build — add them in Vercel Environment Variables to enable Google OAuth &amp; Cloud Sync.
+                Missing <code className="text-cyber-text">{missingEnvVars.join(', ')}</code> in this build — add them in Vercel Environment Variables to enable Google OAuth &amp; Cloud Sync.
               </p>
             )}
             <button
@@ -205,7 +205,7 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({
                 }
                 void signInWithGoogle();
               }}
-              className="w-full py-2 rounded-lg bg-cyber-bg hover:bg-cyber-elevated border border-cyber-cyan/40 text-white font-bold text-[11px] flex items-center justify-center gap-2 transition-colors"
+              className="w-full py-2 rounded-lg bg-cyber-bg hover:bg-cyber-elevated border border-cyber-borderInput hover:border-cyber-accent text-cyber-text font-bold text-[11px] flex items-center justify-center gap-2 transition-colors"
             >
               <KeyRound className="w-3.5 h-3.5 text-cyber-cyan" />
               <span>Continue with Google</span>
@@ -224,7 +224,7 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({
             <button
               type="button"
               onClick={onOpenCloudAuth}
-              className="px-3 py-1 rounded-lg bg-cyber-warning text-black font-bold text-[11px] shrink-0"
+              className="px-3 py-1 rounded-lg bg-cyber-warning text-cyber-bg font-bold text-[11px] shrink-0"
             >
               Verify 2FA
             </button>
@@ -244,7 +244,7 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({
             <button
               type="button"
               onClick={() => void wipeLocalAccountData(accountMismatchVaultId)}
-              className="px-3 py-1.5 rounded-lg bg-cyber-danger text-white font-bold text-[11px] flex items-center gap-1"
+              className="px-3 py-1.5 rounded-lg bg-cyber-danger text-cyber-bg font-bold text-[11px] flex items-center gap-1"
             >
               <Trash2 className="w-3 h-3" />
               <span>Wipe Other Account Cache</span>
@@ -252,7 +252,7 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({
             <button
               type="button"
               onClick={() => void signOut()}
-              className="px-3 py-1.5 rounded-lg bg-cyber-card border border-cyber-border text-white text-[11px]"
+              className="px-3 py-1.5 rounded-lg bg-cyber-card border border-cyber-borderInput text-cyber-text text-[11px]"
             >
               Sign Out
             </button>
@@ -269,7 +269,7 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('create')}
-              className="w-full h-11 bg-cyber-primary hover:bg-cyber-primaryHover text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2"
+              className="w-full h-11 bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep text-cyber-bg font-bold text-xs rounded-xl flex items-center justify-center gap-2"
             >
               <span>Next: Create New Vault</span>
               <ArrowRight className="w-4 h-4" />
@@ -309,7 +309,7 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({
                     setSelectedVaultId(e.target.value);
                     setErrorMsg(null);
                   }}
-                  className="w-full h-10 px-3 bg-cyber-bgSecondary border border-cyber-border rounded-lg text-xs font-mono text-white focus:outline-none focus:border-cyber-cyan"
+                  className="w-full h-10 px-3 bg-cyber-bgSecondary border border-cyber-borderInput rounded-lg text-xs font-mono text-cyber-text focus:outline-none focus:border-cyber-accent"
                 >
                   {availableVaults.map((v) => (
                     <option key={v.id} value={v.id}>
@@ -322,12 +322,12 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({
 
             {selectedVault && (
               <div className="p-3 rounded-xl bg-cyber-bgSecondary/80 border border-cyber-border/70 text-[11px] flex items-center justify-between">
-                <span className="font-bold text-white uppercase tracking-wider">Vault:</span>
-                <span className="text-cyber-cyan font-bold">{selectedVault.name}</span>
+                <span className="font-bold text-cyber-text uppercase tracking-wider">Vault:</span>
+                <span className="text-cyber-accentLight font-bold">{selectedVault.name}</span>
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-1 p-1 bg-cyber-bgSecondary/90 rounded-xl border border-cyber-border">
+            <div className="grid grid-cols-2 gap-1 p-1 bg-cyber-bgSecondary/90 rounded-xl border border-cyber-borderInput">
               <button
                 type="button"
                 onClick={() => {
@@ -336,8 +336,8 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({
                 }}
                 className={`py-2 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all ${
                   activeTab === 'password'
-                    ? 'bg-cyber-card text-cyber-cyan border border-cyber-cyan/30 shadow-cyber-sm'
-                    : 'text-cyber-muted hover:text-white'
+                    ? 'bg-cyber-card text-cyber-accentLight border border-cyber-accent/40 shadow-cyber-sm'
+                    : 'text-cyber-muted hover:text-cyber-text'
                 }`}
               >
                 <Key className="w-3.5 h-3.5" />
@@ -351,8 +351,8 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({
                 }}
                 className={`py-2 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all ${
                   activeTab === 'recovery'
-                    ? 'bg-cyber-card text-cyber-warning border border-cyber-warning/30 shadow-cyber-sm'
-                    : 'text-cyber-muted hover:text-white'
+                    ? 'bg-cyber-card text-cyber-warning border border-cyber-warning/40 shadow-cyber-sm'
+                    : 'text-cyber-muted hover:text-cyber-text'
                 }`}
               >
                 <LifeBuoy className="w-3.5 h-3.5" />
@@ -389,7 +389,7 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({
                       placeholder="Enter vault master password..."
                       required
                       disabled={delaySeconds > 0 || isUnlocking}
-                      className="w-full h-11 px-4 pr-11 bg-cyber-bgSecondary border border-cyber-border rounded-xl text-xs font-mono text-white placeholder-cyber-muted/40 focus:outline-none focus:border-cyber-cyan transition-colors"
+                      className="w-full h-11 px-4 pr-11 bg-cyber-bgSecondary border border-cyber-borderInput rounded-xl text-xs font-mono text-cyber-text placeholder:text-cyber-faint focus:outline-none focus:border-cyber-accent transition-colors"
                       autoFocus
                     />
                     <button
@@ -405,11 +405,11 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({
                 <button
                   type="submit"
                   disabled={isUnlocking || !password || delaySeconds > 0}
-                  className="w-full h-11 bg-cyber-primary hover:bg-cyber-primary/80 disabled:opacity-50 text-white font-mono font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow-cyber transition-all"
+                  className="w-full h-11 bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep disabled:opacity-45 disabled:cursor-not-allowed text-cyber-bg font-mono font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow-cyber transition-all"
                 >
                   {isUnlocking ? (
                     <>
-                      <RefreshCw className="w-4 h-4 animate-spin text-white" />
+                      <RefreshCw className="w-4 h-4 animate-spin text-cyber-bg" />
                       <span>Deriving Argon2id Key...</span>
                     </>
                   ) : (
@@ -449,7 +449,7 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({
                     placeholder="Paste your 64-character hex recovery key..."
                     rows={3}
                     required
-                    className="w-full p-3 bg-cyber-bgSecondary border border-cyber-border rounded-xl text-xs font-mono text-white placeholder-cyber-muted/40 focus:outline-none focus:border-cyber-warning transition-colors resize-none"
+                    className="w-full p-3 bg-cyber-bgSecondary border border-cyber-borderInput rounded-xl text-xs font-mono text-cyber-text placeholder:text-cyber-faint focus:outline-none focus:border-cyber-warning transition-colors resize-none"
                     autoFocus
                   />
                 </div>
@@ -457,7 +457,7 @@ export const UnlockVault: React.FC<UnlockVaultProps> = ({
                 <button
                   type="submit"
                   disabled={isUnlocking || !recoveryKeyInput}
-                  className="w-full h-11 bg-cyber-warning hover:bg-cyber-warning/80 disabled:opacity-50 text-black font-mono font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow-cyber transition-all"
+                  className="w-full h-11 bg-cyber-warning hover:bg-cyber-warning/90 disabled:opacity-45 disabled:cursor-not-allowed text-cyber-bg font-mono font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow-cyber transition-all"
                 >
                   <Unlock className="w-4 h-4" />
                   <span>Unwrap with Recovery Key</span>

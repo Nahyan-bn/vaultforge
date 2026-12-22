@@ -140,9 +140,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <div
                     className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: activeVault.color || '#c06cff' }}
+                    style={{ backgroundColor: activeVault.color || '#D4AF37' }}
                   />
-                  <span className="font-semibold text-white truncate max-w-[120px]">
+                  <span className="font-semibold text-cyber-text truncate max-w-[120px]">
                     {activeVault.name}
                   </span>
                   <span className="text-cyber-cyan text-[10px] font-bold hidden lg:inline">
@@ -153,7 +153,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
               <button
                 onClick={() => setIsSearchOpen(true)}
-                className="flex-1 flex items-center justify-between px-3.5 py-1.5 rounded-xl bg-cyber-card/70 hover:bg-cyber-card border border-cyber-border hover:border-cyber-cyan/50 text-cyber-muted text-xs font-mono transition-all group"
+                className="flex-1 flex items-center justify-between px-3.5 py-1.5 rounded-xl bg-cyber-card/70 hover:bg-cyber-card border border-cyber-borderInput hover:border-cyber-accent text-cyber-muted text-xs font-mono transition-all group"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <Search className="w-3.5 h-3.5 text-cyber-muted group-hover:text-cyber-cyan transition-colors" />
@@ -266,7 +266,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                 <button
                   onClick={() => lockVault()}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-cyber-card hover:bg-cyber-elevated border border-cyber-border text-cyber-muted hover:text-cyber-text text-xs font-mono transition-colors"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-cyber-card hover:bg-cyber-elevated border border-cyber-borderInput text-cyber-muted hover:text-cyber-text text-xs font-mono transition-colors"
                   title="Lock Vault"
                 >
                   <Lock className="w-3.5 h-3.5" />
@@ -275,7 +275,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                 <button
                   onClick={() => panicLock()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyber-danger/15 hover:bg-cyber-danger/25 border border-cyber-danger/40 text-cyber-danger font-mono text-xs font-bold transition-all shadow-cyber-sm hover:shadow-[0_0_15px_rgba(255,77,109,0.3)]"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyber-danger/15 hover:bg-cyber-danger/25 border border-cyber-danger/40 text-cyber-danger font-mono text-xs font-bold transition-all shadow-cyber-sm hover:shadow-[0_0_12px_rgba(255,99,126,0.18)]"
                   title="Panic Lock: Immediate zeroing of key buffers and session wipe (Ctrl+Shift+L)"
                 >
                   <AlertOctagon className="w-3.5 h-3.5" />
@@ -285,10 +285,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="relative" ref={profileRef}>
                   <button
                     onClick={() => setProfileOpen(!profileOpen)}
-                    className="flex items-center gap-1.5 p-1.5 rounded-lg bg-cyber-card hover:bg-cyber-elevated border border-cyber-border hover:border-cyber-cyan/40 transition-colors"
+                    className="flex items-center gap-1.5 p-1.5 rounded-lg bg-cyber-card hover:bg-cyber-elevated border border-cyber-borderInput hover:border-cyber-accent transition-colors"
                     title="Vault Menu"
                   >
-                    <div className="w-6 h-6 rounded-md bg-gradient-to-br from-cyber-primary to-cyber-cyan flex items-center justify-center text-white text-[11px] font-bold font-mono">
+                    <div className="w-6 h-6 rounded-md bg-gradient-to-br from-cyber-accentLight to-cyber-accent flex items-center justify-center text-cyber-bg text-[11px] font-bold font-mono">
                       {activeVault?.name?.charAt(0) || 'V'}
                     </div>
                     <ChevronDown className="w-3 h-3 text-cyber-muted" />
@@ -299,11 +299,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <div className="p-2.5 rounded-xl bg-cyber-bg border border-cyber-border space-y-1">
                         <div className="flex items-center justify-between">
                           <span className="text-[10px] text-cyber-muted uppercase">Vault Session</span>
-                          <span className="text-[9px] px-1.5 py-0.2 rounded bg-cyber-primary/20 text-cyber-cyan border border-cyber-primary/40 font-bold">
+                          <span className="text-[9px] px-1.5 py-0.2 rounded bg-cyber-primary/20 text-cyber-accentLight border border-cyber-primary/40 font-bold">
                             ACTIVE
                           </span>
                         </div>
-                        <div className="font-bold text-white truncate">
+                        <div className="font-bold text-cyber-text truncate">
                           {activeVault?.name || 'Encrypted Vault'}
                         </div>
                         <div className="text-[10px] text-cyber-muted truncate">
@@ -330,7 +330,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             setProfileOpen(false);
                             lockVault();
                           }}
-                          className="text-cyber-muted hover:text-white text-[11px] flex items-center gap-1 transition-colors"
+                          className="text-cyber-muted hover:text-cyber-text text-[11px] flex items-center gap-1 transition-colors"
                         >
                           <Lock className="w-3 h-3" />
                           <span>Lock Vault</span>
@@ -354,14 +354,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {currentTab !== 'create' && (
                   <button
                     onClick={() => onNavigate('create')}
-                    className="hidden sm:flex px-3 py-1.5 rounded-lg bg-cyber-card hover:bg-cyber-elevated border border-cyber-border text-cyber-text text-xs font-mono font-semibold transition-colors items-center gap-1.5"
+                    className="hidden sm:flex px-3 py-1.5 rounded-lg bg-cyber-card hover:bg-cyber-elevated border border-cyber-borderInput text-cyber-text text-xs font-mono font-semibold transition-colors items-center gap-1.5"
                   >
                     <span>Create Vault</span>
                   </button>
                 )}
                 <button
                   onClick={() => onNavigate('unlock')}
-                  className="px-3.5 py-1.5 rounded-lg bg-cyber-primary hover:bg-cyber-primaryHover text-white text-xs font-mono font-semibold transition-colors flex items-center gap-1.5 shadow-cyber-sm"
+                  className="px-3.5 py-1.5 rounded-lg bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep text-cyber-bg text-xs font-mono font-bold transition-colors flex items-center gap-1.5 shadow-cyber-sm"
                 >
                   <Unlock className="w-3.5 h-3.5" />
                   <span>Unlock Vault</span>
@@ -388,7 +388,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search credentials by title, username, category or tag..."
                 autoFocus
-                className="flex-1 bg-transparent text-sm text-white focus:outline-none placeholder-cyber-muted/60"
+                className="flex-1 bg-transparent text-sm text-cyber-text focus:outline-none placeholder:text-cyber-faint"
               />
               {searchQuery && (
                 <button
@@ -435,7 +435,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-white text-xs truncate">{r.title}</span>
+                          <span className="font-bold text-cyber-text text-xs truncate">{r.title}</span>
                           <span className="text-[9px] px-1.5 py-0.2 rounded bg-cyber-card border border-cyber-border text-cyber-muted">
                             {(r.categoryId && categoryMap.get(r.categoryId)) || r.category || 'Uncategorized'}
                           </span>

@@ -125,7 +125,7 @@ export const ConflictResolutionModal: React.FC<ConflictResolutionModalProps> = (
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-cyber-muted hover:text-white hover:bg-cyber-card"
+            className="p-1.5 rounded-lg text-cyber-muted hover:text-cyber-text hover:bg-cyber-card"
           >
             <X className="w-4 h-4" />
           </button>
@@ -136,7 +136,7 @@ export const ConflictResolutionModal: React.FC<ConflictResolutionModalProps> = (
             <p className="text-cyber-muted font-sans leading-relaxed">
               Your local vault replaced the cloud vault. Because `recovery_version` incremented atomically, store this new Emergency Recovery Key offline:
             </p>
-            <div className="p-3 rounded-xl bg-cyber-bg border border-cyber-cyan/40 text-white font-bold break-all select-all">
+            <div className="p-3 rounded-xl bg-cyber-bg border border-cyber-accent/40 text-cyber-text font-bold break-all select-all">
               {newRecoveryKey}
             </div>
             <div className="flex items-center justify-between">
@@ -146,7 +146,7 @@ export const ConflictResolutionModal: React.FC<ConflictResolutionModalProps> = (
                   navigator.clipboard.writeText(newRecoveryKey);
                   setCopiedRec(true);
                 }}
-                className="px-3 py-2 rounded-lg bg-cyber-card border border-cyber-border text-cyber-cyan flex items-center gap-1.5"
+                className="px-3 py-2 rounded-lg bg-cyber-card border border-cyber-borderInput text-cyber-accentLight flex items-center gap-1.5"
               >
                 {copiedRec ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedRec ? 'Copied' : 'Copy Key'}</span>
@@ -154,7 +154,7 @@ export const ConflictResolutionModal: React.FC<ConflictResolutionModalProps> = (
               <button
                 type="button"
                 onClick={onClose}
-                className="px-5 py-2 rounded-xl bg-cyber-primary text-white font-bold"
+                className="px-5 py-2 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep text-cyber-bg font-bold"
               >
                 Done
               </button>
@@ -170,7 +170,7 @@ export const ConflictResolutionModal: React.FC<ConflictResolutionModalProps> = (
               <button
                 type="button"
                 onClick={onClose}
-                className="px-5 py-2 rounded-xl bg-cyber-primary text-white font-bold"
+                className="px-5 py-2 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep text-cyber-bg font-bold"
               >
                 Close
               </button>
@@ -196,12 +196,12 @@ export const ConflictResolutionModal: React.FC<ConflictResolutionModalProps> = (
                 className="w-full p-3.5 rounded-xl bg-cyber-primary/15 hover:bg-cyber-primary/25 border border-cyber-primary/40 text-left flex items-center justify-between"
               >
                 <div>
-                  <p className="text-white font-bold">Re-upload Local Vault to Cloud</p>
+                  <p className="text-cyber-text font-bold">Re-upload Local Vault to Cloud</p>
                   <p className="text-[11px] text-cyber-muted font-sans mt-0.5">
                     Creates a fresh cloud revision from your encrypted local vault.
                   </p>
                 </div>
-                <Cloud className="w-5 h-5 text-cyber-cyan shrink-0" />
+                <Cloud className="w-5 h-5 text-cyber-accent shrink-0" />
               </button>
 
               <div className="p-3.5 rounded-xl bg-cyber-danger/10 border border-cyber-danger/30 space-y-2.5">
@@ -217,7 +217,7 @@ export const ConflictResolutionModal: React.FC<ConflictResolutionModalProps> = (
                   type="button"
                   disabled={isBusy || !wipeAck}
                   onClick={() => void handleRemoteDeleted('wipe_local')}
-                  className="w-full py-2 rounded-lg bg-cyber-danger hover:bg-cyber-danger/90 disabled:opacity-40 text-white font-bold flex items-center justify-center gap-2"
+                  className="w-full py-2 rounded-lg bg-cyber-danger hover:bg-cyber-danger/90 disabled:opacity-45 disabled:cursor-not-allowed text-cyber-bg font-bold flex items-center justify-center gap-2"
                 >
                   <Trash2 className="w-4 h-4" />
                   <span>Wipe Local Vault Data</span>
@@ -240,8 +240,8 @@ export const ConflictResolutionModal: React.FC<ConflictResolutionModalProps> = (
                 }}
                 className={`p-2.5 rounded-xl border text-center space-y-1 ${
                   selectedAction === 'merge'
-                    ? 'bg-cyber-primary/20 border-cyber-cyan text-cyber-cyan'
-                    : 'bg-cyber-card border-cyber-border text-cyber-muted'
+                    ? 'bg-cyber-primary/20 border-cyber-accent text-cyber-accentLight'
+                    : 'bg-cyber-card border-cyber-borderInput text-cyber-muted'
                 }`}
               >
                 <GitMerge className="w-4 h-4 mx-auto" />
@@ -255,8 +255,8 @@ export const ConflictResolutionModal: React.FC<ConflictResolutionModalProps> = (
                 }}
                 className={`p-2.5 rounded-xl border text-center space-y-1 ${
                   selectedAction === 'keep_cloud'
-                    ? 'bg-cyber-primary/20 border-cyber-cyan text-cyber-cyan'
-                    : 'bg-cyber-card border-cyber-border text-cyber-muted'
+                    ? 'bg-cyber-primary/20 border-cyber-accent text-cyber-accentLight'
+                    : 'bg-cyber-card border-cyber-borderInput text-cyber-muted'
                 }`}
               >
                 <Cloud className="w-4 h-4 mx-auto" />
@@ -271,7 +271,7 @@ export const ConflictResolutionModal: React.FC<ConflictResolutionModalProps> = (
                 className={`p-2.5 rounded-xl border text-center space-y-1 ${
                   selectedAction === 'keep_local'
                     ? 'bg-cyber-warning/20 border-cyber-warning text-cyber-warning'
-                    : 'bg-cyber-card border-cyber-border text-cyber-muted'
+                    : 'bg-cyber-card border-cyber-borderInput text-cyber-muted'
                 }`}
               >
                 <HardDrive className="w-4 h-4 mx-auto" />
@@ -290,8 +290,8 @@ export const ConflictResolutionModal: React.FC<ConflictResolutionModalProps> = (
                     onClick={() => setCredMode('password')}
                     className={`px-3 py-1 rounded-lg border text-[11px] ${
                       credMode === 'password'
-                        ? 'border-cyber-cyan text-cyber-cyan bg-cyber-bg'
-                        : 'border-cyber-border text-cyber-muted'
+                        ? 'border-cyber-accent text-cyber-accentLight bg-cyber-bg'
+                        : 'border-cyber-borderInput text-cyber-muted'
                     }`}
                   >
                     Cloud Password
@@ -302,7 +302,7 @@ export const ConflictResolutionModal: React.FC<ConflictResolutionModalProps> = (
                     className={`px-3 py-1 rounded-lg border text-[11px] ${
                       credMode === 'recovery'
                         ? 'border-cyber-warning text-cyber-warning bg-cyber-bg'
-                        : 'border-cyber-border text-cyber-muted'
+                        : 'border-cyber-borderInput text-cyber-muted'
                     }`}
                   >
                     Cloud Recovery Key
@@ -318,7 +318,7 @@ export const ConflictResolutionModal: React.FC<ConflictResolutionModalProps> = (
                       ? 'Enter Cloud Vault Master Password...'
                       : 'Enter Cloud Vault 64-hex Recovery Key...'
                   }
-                  className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint"
                 />
               </div>
             )}
@@ -340,7 +340,7 @@ export const ConflictResolutionModal: React.FC<ConflictResolutionModalProps> = (
                   onChange={(e) => setLocalPasswordConfirm(e.target.value)}
                   required
                   placeholder="Enter Local Master Password..."
-                  className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint"
                 />
                 <label className="flex items-center gap-2 text-cyber-warning cursor-pointer text-[11px]">
                   <input
@@ -366,7 +366,7 @@ export const ConflictResolutionModal: React.FC<ConflictResolutionModalProps> = (
                 (selectedAction === 'merge' && !cloudSecret) ||
                 (selectedAction === 'keep_local' && (!localPasswordConfirm || !keepLocalAck))
               }
-              className="w-full py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover disabled:opacity-40 text-white font-bold flex items-center justify-center gap-2"
+              className="w-full py-2.5 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep disabled:opacity-45 disabled:cursor-not-allowed text-cyber-bg font-bold flex items-center justify-center gap-2"
             >
               {isBusy && <RefreshCw className="w-4 h-4 animate-spin" />}
               <span>

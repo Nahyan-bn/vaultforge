@@ -116,12 +116,12 @@ export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate
     <div className="max-w-3xl mx-auto py-6 space-y-8 font-mono">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-display font-bold text-white flex items-center gap-2">
-            <KeyRound className="w-6 h-6 text-cyber-cyan" />
+          <h1 className="text-2xl font-display font-bold text-cyber-text flex items-center gap-2">
+            <KeyRound className="w-6 h-6 text-cyber-accent" />
             <span>Password Generator</span>
           </h1>
           <p className="text-xs text-cyber-muted mt-1 font-mono">
-            Unbiased CSPRNG powered by libsodium <code className="text-cyber-cyan">randombytes_uniform()</code> + Fisher-Yates shuffle
+            Unbiased CSPRNG powered by libsodium <code className="text-cyber-accentLight">randombytes_uniform()</code> + Fisher-Yates shuffle
           </p>
         </div>
 
@@ -133,7 +133,7 @@ export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate
         )}
       </div>
 
-      <div className="flex items-center gap-2 p-1 rounded-xl bg-cyber-card border border-cyber-border">
+      <div className="flex items-center gap-2 p-1 rounded-xl bg-cyber-card border border-cyber-borderInput">
         {[
           { id: 'password', label: 'Random Password', icon: Sliders },
           { id: 'passphrase', label: 'Passphrase', icon: BookOpen },
@@ -147,8 +147,8 @@ export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate
               onClick={() => setMode(m.id as 'password' | 'passphrase' | 'pin')}
               className={`flex-1 py-2.5 rounded-lg flex items-center justify-center gap-2 text-xs transition-colors ${
                 mode === m.id
-                  ? 'bg-cyber-primary text-white font-bold shadow-cyber-sm'
-                  : 'text-cyber-muted hover:text-white hover:bg-cyber-elevated'
+                  ? 'bg-cyber-primary text-cyber-bg font-bold shadow-cyber-sm'
+                  : 'text-cyber-muted hover:text-cyber-text hover:bg-cyber-elevated'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -172,13 +172,13 @@ export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate
         </div>
 
         <div className="p-4 rounded-xl bg-cyber-bg border border-cyber-border flex items-center justify-between gap-4">
-          <span className="font-mono text-lg sm:text-2xl text-white font-bold tracking-wider break-all select-all">
+          <span className="font-mono text-lg sm:text-2xl text-cyber-text font-bold tracking-wider break-all select-all">
             {output}
           </span>
           <button
             type="button"
             onClick={() => void generate()}
-            className="p-2.5 rounded-lg bg-cyber-card border border-cyber-border hover:bg-cyber-elevated text-cyber-cyan transition-transform active:rotate-180"
+            className="p-2.5 rounded-lg bg-cyber-card border border-cyber-borderInput hover:bg-cyber-elevated text-cyber-accentLight transition-transform active:rotate-180"
             title="Regenerate"
           >
             <RefreshCw className="w-5 h-5" />
@@ -189,7 +189,7 @@ export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate
           <button
             type="button"
             onClick={() => void handleCopy()}
-            className="flex-1 py-3 rounded-xl bg-cyber-card hover:bg-cyber-elevated border border-cyber-border text-white text-xs font-bold transition-colors flex items-center justify-center gap-2"
+            className="flex-1 py-3 rounded-xl bg-cyber-card hover:bg-cyber-elevated border border-cyber-borderInput text-cyber-text text-xs font-bold transition-colors flex items-center justify-center gap-2"
           >
             {copied ? <Check className="w-4 h-4 text-cyber-success" /> : <Copy className="w-4 h-4" />}
             <span>{copied ? 'Copied to Clipboard' : 'Copy Secret'}</span>
@@ -204,7 +204,7 @@ export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate
               }
               setShowSavePanel((v) => !v);
             }}
-            className="flex-1 py-3 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover text-white text-xs font-bold transition-colors flex items-center justify-center gap-2 shadow-cyber-sm"
+            className="flex-1 py-3 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep text-cyber-bg text-xs font-bold transition-colors flex items-center justify-center gap-2 shadow-cyber-sm"
           >
             <Plus className="w-4 h-4" />
             <span>Save to Vault</span>
@@ -220,27 +220,27 @@ export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate
                 onChange={(e) => setSaveTitle(e.target.value)}
                 placeholder="Item title (e.g. GitHub)"
                 required
-                className="px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border text-white"
+                className="px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint"
               />
               <input
                 type="text"
                 value={saveUsername}
                 onChange={(e) => setSaveUsername(e.target.value)}
                 placeholder="Username / email (optional)"
-                className="px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border text-white"
+                className="px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint"
               />
             </div>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowSavePanel(false)}
-                className="px-3 py-1.5 rounded-lg border border-cyber-border text-cyber-muted"
+                className="px-3 py-1.5 rounded-lg border border-cyber-borderInput text-cyber-muted hover:text-cyber-text"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 rounded-lg bg-cyber-primary text-white font-bold"
+                className="px-4 py-1.5 rounded-lg bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep text-cyber-bg font-bold"
               >
                 Encrypt & Save
               </button>
@@ -250,7 +250,7 @@ export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate
       </div>
 
       <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-border space-y-6">
-        <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+        <h2 className="text-sm font-bold text-cyber-text uppercase tracking-wider flex items-center gap-2">
           <Sliders className="w-4 h-4 text-cyber-cyan" />
           <span>Generator Parameters</span>
         </h2>
@@ -366,17 +366,17 @@ export const PasswordGenerator: React.FC<PasswordGeneratorProps> = ({ onNavigate
                   type="text"
                   value={separator}
                   onChange={(e) => setSeparator(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs"
+                  className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text text-xs"
                 />
               </div>
 
               <div className="flex items-end">
-                <label className="flex items-center gap-2 p-2.5 rounded-xl bg-cyber-bg border border-cyber-border w-full cursor-pointer">
+                <label className="flex items-center gap-2 p-2.5 rounded-xl bg-cyber-bg border border-cyber-borderInput w-full cursor-pointer">
                   <input
                     type="checkbox"
                     checked={capitalize}
                     onChange={(e) => setCapitalize(e.target.checked)}
-                    className="w-4 h-4 rounded text-cyber-cyan bg-cyber-card border-cyber-border focus:ring-0"
+                    className="w-4 h-4 rounded text-cyber-accent bg-cyber-card border-cyber-borderInput focus:ring-0"
                   />
                   <span className="text-[11px]">Capitalize Words</span>
                 </label>

@@ -3,6 +3,7 @@ import { useVaultStore } from '../store/vaultStore';
 import { getMissingSupabaseEnvVars, isSupabaseConfigured } from '../lib/supabase';
 import { storageManager } from '../storage/indexedDb';
 import { ephemeralPasswordGuard } from '../utils/passwordSeparation';
+import { ACCENT_PRESETS, migrateAccentColor } from '../utils/accentTheme';
 import {
   Settings as SettingsIcon,
   Key,
@@ -250,8 +251,8 @@ export const Settings: React.FC<SettingsProps> = ({
     <div className="max-w-4xl mx-auto py-6 space-y-8 font-mono">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-display font-bold text-white flex items-center gap-2">
-            <SettingsIcon className="w-6 h-6 text-cyber-cyan" />
+          <h1 className="text-2xl font-display font-bold text-cyber-text flex items-center gap-2">
+            <SettingsIcon className="w-6 h-6 text-cyber-accent" />
             <span>Vault Settings</span>
           </h1>
           <p className="text-xs text-cyber-muted mt-0.5">
@@ -266,9 +267,9 @@ export const Settings: React.FC<SettingsProps> = ({
               void lockVault();
               onNavigate('unlock');
             }}
-            className="px-4 py-2 rounded-xl bg-cyber-card hover:bg-cyber-elevated border border-cyber-border text-white text-xs font-bold flex items-center gap-2 self-start"
+            className="px-4 py-2 rounded-xl bg-cyber-card hover:bg-cyber-elevated border border-cyber-borderInput text-cyber-text text-xs font-bold flex items-center gap-2 self-start"
           >
-            <Lock className="w-4 h-4 text-cyber-cyan" />
+            <Lock className="w-4 h-4 text-cyber-accent" />
             <span>Lock Vault Now</span>
           </button>
         )}
@@ -277,8 +278,8 @@ export const Settings: React.FC<SettingsProps> = ({
       {/* Zero-Knowledge Cloud Sync & Account */}
       <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-border space-y-4 text-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-            <Cloud className="w-4 h-4 text-cyber-cyan" />
+          <h2 className="text-sm font-bold text-cyber-text uppercase tracking-wider flex items-center gap-2">
+            <Cloud className="w-4 h-4 text-cyber-accent" />
             <span>Zero-Knowledge Cloud Sync</span>
           </h2>
           <div className="flex items-center gap-2">
@@ -292,7 +293,7 @@ export const Settings: React.FC<SettingsProps> = ({
                     void syncWithCloud();
                   }
                 }}
-                className="px-3 py-1.5 rounded-lg bg-cyber-primary/20 border border-cyber-primary/40 text-cyber-cyan font-bold flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-lg bg-cyber-primary/20 border border-cyber-primary/40 text-cyber-accentLight font-bold flex items-center gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Sync Now</span>
@@ -302,7 +303,7 @@ export const Settings: React.FC<SettingsProps> = ({
               <button
                 type="button"
                 onClick={onOpenCloudAuth}
-                className="px-3 py-1.5 rounded-lg bg-cyber-bg border border-cyber-border text-white hover:border-cyber-cyan/50 font-bold"
+                className="px-3 py-1.5 rounded-lg bg-cyber-bg border border-cyber-borderInput text-cyber-text hover:border-cyber-accent font-bold"
               >
                 {cloudUser ? 'Cloud Account' : 'Sign In for Cloud Sync'}
               </button>
@@ -314,19 +315,19 @@ export const Settings: React.FC<SettingsProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="p-3 rounded-xl bg-cyber-bg border border-cyber-border">
               <span className="text-[10px] text-cyber-muted uppercase block">Cloud Identity</span>
-              <span className="text-white font-bold truncate block mt-0.5">
+              <span className="text-cyber-text font-bold truncate block mt-0.5">
                 {cloudUser.email || cloudUser.id}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-cyber-bg border border-cyber-border">
               <span className="text-[10px] text-cyber-muted uppercase block">Sync Status</span>
-              <span className="text-cyber-cyan font-bold block mt-0.5">{syncStatus}</span>
+              <span className="text-cyber-accentLight font-bold block mt-0.5">{syncStatus}</span>
             </div>
             <div className="p-3 rounded-xl bg-cyber-bg border border-cyber-border">
               <span className="text-[10px] text-cyber-muted uppercase block">
                 Revision / Device
               </span>
-              <span className="text-white font-bold block mt-0.5">
+              <span className="text-cyber-text font-bold block mt-0.5">
                 Rev {lastSyncedRevision} · {deviceId?.slice(0, 8) || 'local'}
               </span>
               {lastSyncedAt && (
@@ -343,7 +344,7 @@ export const Settings: React.FC<SettingsProps> = ({
             </p>
             {!supabaseConfigured && (
               <div className="p-3 rounded-xl bg-cyber-warning/10 border border-cyber-warning/30 text-cyber-warning text-[11px]">
-                <strong>Preview Env Notice:</strong> Missing <code className="text-white">{missingEnvVars.join(', ')}</code> in this build. Set them in Vercel Project Settings (Preview &amp; Production) and redeploy to activate Google Login &amp; Cloud Sync.
+                <strong>Preview Env Notice:</strong> Missing <code className="text-cyber-text">{missingEnvVars.join(', ')}</code> in this build. Set them in Vercel Project Settings (Preview &amp; Production) and redeploy to activate Google Login &amp; Cloud Sync.
               </div>
             )}
             <div className="flex flex-wrap gap-2">
@@ -356,16 +357,16 @@ export const Settings: React.FC<SettingsProps> = ({
                   }
                   void signInWithGoogle();
                 }}
-                className="px-4 py-2 rounded-xl bg-cyber-bg hover:bg-cyber-elevated border border-cyber-cyan/40 text-white font-bold flex items-center gap-2"
+                className="px-4 py-2 rounded-xl bg-cyber-bg hover:bg-cyber-elevated border border-cyber-borderInput hover:border-cyber-accent text-cyber-text font-bold flex items-center gap-2"
               >
-                <KeyRound className="w-3.5 h-3.5 text-cyber-cyan" />
+                <KeyRound className="w-3.5 h-3.5 text-cyber-accent" />
                 <span>Continue with Google</span>
               </button>
               {onOpenCloudAuth && (
                 <button
                   type="button"
                   onClick={onOpenCloudAuth}
-                  className="px-4 py-2 rounded-xl bg-cyber-primary/20 border border-cyber-primary/40 text-cyber-cyan font-bold"
+                  className="px-4 py-2 rounded-xl bg-cyber-primary/20 border border-cyber-primary/40 text-cyber-accentLight font-bold"
                 >
                   Email Sign In / Sign Up
                 </button>
@@ -384,7 +385,7 @@ export const Settings: React.FC<SettingsProps> = ({
       {/* 6-Digit TOTP 2FA Management (Strict AAL2) */}
       <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-border space-y-4 text-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+          <h2 className="text-sm font-bold text-cyber-text uppercase tracking-wider flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-cyber-success" />
             <span>Two-Factor Authentication (TOTP 2FA)</span>
           </h2>
@@ -410,7 +411,7 @@ export const Settings: React.FC<SettingsProps> = ({
               <button
                 type="button"
                 onClick={onOpenCloudAuth}
-                className="px-4 py-2 rounded-xl bg-cyber-bg hover:bg-cyber-elevated border border-cyber-cyan/40 text-cyber-cyan font-bold flex items-center gap-2"
+                className="px-4 py-2 rounded-xl bg-cyber-bg hover:bg-cyber-elevated border border-cyber-borderInput hover:border-cyber-accent text-cyber-accentLight font-bold flex items-center gap-2"
               >
                 <KeyRound className="w-3.5 h-3.5" />
                 <span>Sign In to Configure 2FA</span>
@@ -439,7 +440,7 @@ export const Settings: React.FC<SettingsProps> = ({
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-cyber-success shrink-0" />
                     <div>
-                      <p className="text-white font-bold">{factor.friendlyName}</p>
+                      <p className="text-cyber-text font-bold">{factor.friendlyName}</p>
                       <p className="text-[10px] text-cyber-muted uppercase">
                         {factor.factorType} · {factor.status}
                       </p>
@@ -475,19 +476,19 @@ export const Settings: React.FC<SettingsProps> = ({
                   onChange={(e) => setMfaStepUpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="6-digit code"
                   required
-                  className="px-3 py-2 rounded-lg bg-cyber-bg border border-cyber-border text-white w-36 text-center tracking-widest"
+                  className="px-3 py-2 rounded-lg bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint w-36 text-center tracking-widest"
                 />
                 <button
                   type="submit"
                   disabled={mfaBusy || mfaStepUpCode.length !== 6}
-                  className="px-4 py-2 rounded-lg bg-cyber-warning text-black font-bold"
+                  className="px-4 py-2 rounded-lg bg-cyber-warning disabled:opacity-45 disabled:cursor-not-allowed text-cyber-bg font-bold"
                 >
                   Verify & Remove
                 </button>
                 <button
                   type="button"
                   onClick={() => setPendingUnenrollId(null)}
-                  className="px-3 py-2 rounded-lg bg-cyber-bg border border-cyber-border text-cyber-muted"
+                  className="px-3 py-2 rounded-lg bg-cyber-bg border border-cyber-borderInput text-cyber-muted hover:text-cyber-text"
                 >
                   Cancel
                 </button>
@@ -498,9 +499,9 @@ export const Settings: React.FC<SettingsProps> = ({
           {pendingEnrollment ? (
             <form
               onSubmit={handleConfirmEnrollTotp}
-              className="p-4 rounded-xl bg-cyber-bg border border-cyber-cyan/40 space-y-4"
+              className="p-4 rounded-xl bg-cyber-bg border border-cyber-accent/40 space-y-4"
             >
-              <div className="flex items-center gap-2 text-cyber-cyan font-bold">
+              <div className="flex items-center gap-2 text-cyber-accentLight font-bold">
                 <QrCode className="w-4 h-4" />
                 <span>Scan QR Code with Your Authenticator App</span>
               </div>
@@ -512,7 +513,7 @@ export const Settings: React.FC<SettingsProps> = ({
                 />
                 <div className="space-y-2 flex-1 min-w-0">
                   <p className="text-[11px] text-cyber-muted uppercase">Manual Setup Secret:</p>
-                  <div className="p-2.5 rounded-lg bg-cyber-card border border-cyber-border text-white font-bold break-all select-all">
+                  <div className="p-2.5 rounded-lg bg-cyber-card border border-cyber-border text-cyber-text font-bold break-all select-all">
                     {pendingEnrollment.secret}
                   </div>
                   <div className="flex gap-2 pt-1">
@@ -526,12 +527,12 @@ export const Settings: React.FC<SettingsProps> = ({
                       }
                       placeholder="Enter 6-digit code"
                       required
-                      className="flex-1 px-3 py-2 rounded-lg bg-cyber-card border border-cyber-border text-white tracking-widest text-center"
+                      className="flex-1 px-3 py-2 rounded-lg bg-cyber-card border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint tracking-widest text-center"
                     />
                     <button
                       type="submit"
                       disabled={mfaBusy || enrollVerifyCode.length !== 6}
-                      className="px-4 py-2 rounded-lg bg-cyber-primary text-white font-bold"
+                      className="px-4 py-2 rounded-lg bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep disabled:opacity-45 disabled:cursor-not-allowed text-cyber-bg font-bold"
                     >
                       Verify
                     </button>
@@ -548,7 +549,7 @@ export const Settings: React.FC<SettingsProps> = ({
                 placeholder={
                   verifiedFactors.length === 0 ? 'Primary Authenticator' : 'Backup Authenticator'
                 }
-                className="flex-1 px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border text-white"
+                className="flex-1 px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint"
               />
               <button
                 type="button"
@@ -560,7 +561,7 @@ export const Settings: React.FC<SettingsProps> = ({
                       : 'Backup Authenticator'
                   )
                 }
-                className="px-4 py-2 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover text-white font-bold flex items-center justify-center gap-1.5"
+                className="px-4 py-2 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep disabled:opacity-45 disabled:cursor-not-allowed text-cyber-bg font-bold flex items-center justify-center gap-1.5"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>
@@ -573,7 +574,7 @@ export const Settings: React.FC<SettingsProps> = ({
           )}
 
           {mfaStatusMsg && (
-            <div className="p-3 rounded-xl bg-cyber-bg border border-cyber-border text-cyber-cyan">
+            <div className="p-3 rounded-xl bg-cyber-bg border border-cyber-border text-cyber-accentLight">
               {mfaStatusMsg}
             </div>
           )}
@@ -583,8 +584,8 @@ export const Settings: React.FC<SettingsProps> = ({
 
       {/* Change Master Password */}
       <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-border space-y-4 text-xs">
-        <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-          <Key className="w-4 h-4 text-cyber-violet" />
+        <h2 className="text-sm font-bold text-cyber-text uppercase tracking-wider flex items-center gap-2">
+          <Key className="w-4 h-4 text-cyber-accentLight" />
           <span>Change Master Password</span>
         </h2>
         {isUnlocked && activeVault ? (
@@ -608,7 +609,7 @@ export const Settings: React.FC<SettingsProps> = ({
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 required
-                className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs"
+                className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text text-xs"
               />
             </div>
 
@@ -620,7 +621,7 @@ export const Settings: React.FC<SettingsProps> = ({
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs"
+                  className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text text-xs"
                 />
               </div>
               <div>
@@ -630,13 +631,13 @@ export const Settings: React.FC<SettingsProps> = ({
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs"
+                  className="w-full px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text text-xs"
                 />
               </div>
             </div>
 
             {passwordStatus && (
-              <div className="p-3 rounded-xl bg-cyber-bg border border-cyber-border text-cyber-cyan text-xs">
+              <div className="p-3 rounded-xl bg-cyber-bg border border-cyber-border text-cyber-accentLight text-xs">
                 {passwordStatus}
               </div>
             )}
@@ -644,7 +645,7 @@ export const Settings: React.FC<SettingsProps> = ({
             <button
               type="submit"
               disabled={isRotating || !currentPassword || !newPassword || !confirmPassword}
-              className="px-5 py-2.5 rounded-xl bg-cyber-violet hover:bg-cyber-violet/90 disabled:opacity-50 text-white font-bold text-xs transition-colors"
+              className="px-5 py-2.5 rounded-xl bg-cyber-accentLight hover:bg-cyber-accent active:bg-cyber-accentDeep disabled:opacity-45 disabled:cursor-not-allowed text-cyber-bg font-bold text-xs transition-colors"
             >
               {isRotating ? 'Verifying & Rotating Key...' : 'Update Master Password'}
             </button>
@@ -658,7 +659,7 @@ export const Settings: React.FC<SettingsProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('unlock')}
-              className="px-4 py-2 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover text-white font-bold flex items-center gap-2"
+              className="px-4 py-2 rounded-xl bg-cyber-primary hover:bg-cyber-primaryHover active:bg-cyber-accentDeep text-cyber-bg font-bold flex items-center gap-2"
             >
               <Lock className="w-3.5 h-3.5" />
               <span>Unlock Vault to Rotate Password</span>
@@ -671,8 +672,8 @@ export const Settings: React.FC<SettingsProps> = ({
       {/* Security Audit Log */}
       <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-border space-y-4 text-xs">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-            <Activity className="w-4 h-4 text-cyber-cyan" />
+          <h2 className="text-sm font-bold text-cyber-text uppercase tracking-wider flex items-center gap-2">
+            <Activity className="w-4 h-4 text-cyber-accent" />
             <span>Security Audit Trail</span>
           </h2>
           {isUnlocked && (
@@ -696,12 +697,12 @@ export const Settings: React.FC<SettingsProps> = ({
                           ? 'bg-cyber-danger/20 text-cyber-danger'
                           : ev.severity === 'WARNING'
                           ? 'bg-cyber-warning/20 text-cyber-warning'
-                          : 'bg-cyber-primary/20 text-cyber-cyan'
+                          : 'bg-cyber-primary/20 text-cyber-accentLight'
                       }`}
                     >
                       {ev.category}
                     </span>
-                    <span className="text-white">{ev.description}</span>
+                    <span className="text-cyber-text">{ev.description}</span>
                   </div>
                   <span className="text-[10px] text-cyber-muted shrink-0">
                     {new Date(ev.timestamp).toLocaleTimeString()}
@@ -718,8 +719,8 @@ export const Settings: React.FC<SettingsProps> = ({
       </div>
 
       <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-border space-y-4 text-xs">
-        <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-          <Clock className="w-4 h-4 text-cyber-cyan" />
+        <h2 className="text-sm font-bold text-cyber-text uppercase tracking-wider flex items-center gap-2">
+          <Clock className="w-4 h-4 text-cyber-accent" />
           <span>Session Inactivity &amp; Clipboard Settings</span>
         </h2>
 
@@ -736,8 +737,8 @@ export const Settings: React.FC<SettingsProps> = ({
                   onClick={() => updatePreferences({ autoLockMinutes: m })}
                   className={`py-2 rounded-lg border text-center transition-colors ${
                     preferences.autoLockMinutes === m
-                      ? 'bg-cyber-primary/20 border-cyber-primary text-cyber-cyan font-bold'
-                      : 'bg-cyber-bg border-cyber-border text-cyber-muted hover:text-white'
+                      ? 'bg-cyber-primary/20 border-cyber-primary text-cyber-accentLight font-bold'
+                      : 'bg-cyber-bg border-cyber-borderInput text-cyber-muted hover:text-cyber-text'
                   }`}
                 >
                   {m}m
@@ -758,8 +759,8 @@ export const Settings: React.FC<SettingsProps> = ({
                   onClick={() => updatePreferences({ clipboardClearSeconds: s })}
                   className={`py-2 rounded-lg border text-center transition-colors ${
                     preferences.clipboardClearSeconds === s
-                      ? 'bg-cyber-primary/20 border-cyber-primary text-cyber-cyan font-bold'
-                      : 'bg-cyber-bg border-cyber-border text-cyber-muted hover:text-white'
+                      ? 'bg-cyber-primary/20 border-cyber-primary text-cyber-accentLight font-bold'
+                      : 'bg-cyber-bg border-cyber-borderInput text-cyber-muted hover:text-cyber-text'
                   }`}
                 >
                   {s}s
@@ -774,19 +775,19 @@ export const Settings: React.FC<SettingsProps> = ({
             App Shell Accent Color (Scoped to Vault Workspace)
           </label>
           <div className="flex items-center gap-3">
-            {['#c06cff', '#8a5cf5', '#b99aff', '#22C55E', '#F59E0B'].map((color) => (
+            {ACCENT_PRESETS.map((preset) => (
               <button
-                key={color}
+                key={preset.hex}
                 type="button"
-                onClick={() => updatePreferences({ accentColor: color })}
+                onClick={() => updatePreferences({ accentColor: preset.hex })}
                 className={`w-7 h-7 rounded-full transition-transform ${
-                  (preferences.accentColor || '#c06cff') === color ||
-                  (color === '#c06cff' && (preferences.accentColor === '#22E3FF' || preferences.accentColor === '#2F6BFF'))
-                    ? 'scale-110 ring-2 ring-white'
+                  migrateAccentColor(preferences.accentColor) === preset.hex
+                    ? 'scale-110 ring-2 ring-cyber-text'
                     : 'hover:scale-105'
                 }`}
-                style={{ backgroundColor: color }}
-                aria-label={`Select accent color ${color}`}
+                style={{ backgroundColor: preset.hex }}
+                title={preset.label}
+                aria-label={`Select accent color ${preset.label} (${preset.hex})`}
               />
             ))}
           </div>
@@ -797,20 +798,20 @@ export const Settings: React.FC<SettingsProps> = ({
       <div className="p-6 rounded-2xl bg-cyber-card border border-cyber-danger/30 space-y-5 text-xs">
         <div className="flex items-center gap-2 text-cyber-danger">
           <Trash2 className="w-5 h-5" />
-          <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+          <h2 className="text-sm font-bold text-cyber-text uppercase tracking-wider">
             Data Deletion &amp; Device Hygiene
           </h2>
         </div>
 
         {cloudActionMsg && (
-          <div className="p-3 rounded-xl bg-cyber-bg border border-cyber-border text-cyber-cyan">
+          <div className="p-3 rounded-xl bg-cyber-bg border border-cyber-border text-cyber-accentLight">
             {cloudActionMsg}
           </div>
         )}
 
         {cloudUser && (
           <div className="p-4 rounded-xl bg-cyber-bg border border-cyber-border space-y-3">
-            <p className="font-bold text-white">Delete Cloud Vault Data</p>
+            <p className="font-bold text-cyber-text">Delete Cloud Vault Data</p>
             <p className="text-cyber-muted font-sans text-xs">
               Deletes your encrypted cloud row (`public.user_vaults`) on Supabase (requires AAL2 verification if 2FA is enabled).
             </p>
@@ -828,13 +829,13 @@ export const Settings: React.FC<SettingsProps> = ({
                 value={cloudDeleteConfirm}
                 onChange={(e) => setCloudDeleteConfirm(e.target.value)}
                 placeholder='Type "DELETE CLOUD"'
-                className="flex-1 px-3 py-2 rounded-xl bg-cyber-card border border-cyber-border text-white"
+                className="flex-1 px-3 py-2 rounded-xl bg-cyber-card border border-cyber-borderInput text-cyber-text placeholder:text-cyber-faint"
               />
               <button
                 type="button"
                 disabled={cloudDeleteConfirm !== 'DELETE CLOUD' || aalState.needsAal2}
                 onClick={() => void handleDeleteCloudData()}
-                className="px-4 py-2 rounded-xl bg-cyber-danger hover:bg-cyber-danger/90 disabled:opacity-40 text-white font-bold"
+                className="px-4 py-2 rounded-xl bg-cyber-danger hover:bg-cyber-danger/90 disabled:opacity-45 disabled:cursor-not-allowed text-cyber-bg font-bold"
               >
                 Delete Cloud Vault
               </button>
@@ -843,7 +844,7 @@ export const Settings: React.FC<SettingsProps> = ({
         )}
 
         <div className="p-4 rounded-xl bg-cyber-bg border border-cyber-border space-y-3">
-          <p className="font-bold text-white">Wipe Local Encrypted Data on This Device</p>
+          <p className="font-bold text-cyber-text">Wipe Local Encrypted Data on This Device</p>
           <p className="text-cyber-muted font-sans text-xs">
             Clears all local IndexedDB vaults, encrypted offline queues, and sync state on this browser (for shared devices). Cloud data remains untouched.
           </p>
@@ -864,7 +865,7 @@ export const Settings: React.FC<SettingsProps> = ({
                 setWipeDeviceConfirm(false);
                 onNavigate('landing');
               }}
-              className="px-4 py-2 rounded-xl bg-cyber-danger/20 hover:bg-cyber-danger/30 disabled:opacity-40 border border-cyber-danger/40 text-cyber-danger font-bold"
+              className="px-4 py-2 rounded-xl bg-cyber-danger/20 hover:bg-cyber-danger/30 disabled:opacity-45 disabled:cursor-not-allowed border border-cyber-danger/40 text-cyber-danger font-bold"
             >
               Wipe Local Device
             </button>
@@ -873,14 +874,14 @@ export const Settings: React.FC<SettingsProps> = ({
 
         {activeVault && (
           <div className="pt-2 border-t border-cyber-border/50 space-y-2">
-            <p className="font-bold text-white">Destroy Current Local Vault Only</p>
+            <p className="font-bold text-cyber-text">Destroy Current Local Vault Only</p>
             {deleteError && (
               <div className="p-3 rounded-xl bg-cyber-danger/10 border border-cyber-danger/40 text-cyber-danger">
                 {deleteError}
               </div>
             )}
             <label className="block text-cyber-muted">
-              Type exact vault name <strong className="text-white">&quot;{activeVault.name}&quot;</strong> to confirm:
+              Type exact vault name <strong className="text-cyber-text">&quot;{activeVault.name}&quot;</strong> to confirm:
             </label>
             <div className="flex gap-3">
               <input
@@ -888,13 +889,13 @@ export const Settings: React.FC<SettingsProps> = ({
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
                 placeholder={activeVault.name}
-                className="flex-1 px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-border text-white text-xs"
+                className="flex-1 px-3 py-2 rounded-xl bg-cyber-bg border border-cyber-borderInput text-cyber-text text-xs"
               />
               <button
                 type="button"
                 onClick={handleDeleteVault}
                 disabled={deleteConfirmText !== activeVault.name}
-                className="px-5 py-2 rounded-xl bg-cyber-danger hover:bg-cyber-danger/90 disabled:opacity-40 text-white font-bold text-xs transition-colors shrink-0"
+                className="px-5 py-2 rounded-xl bg-cyber-danger hover:bg-cyber-danger/90 disabled:opacity-45 disabled:cursor-not-allowed text-cyber-bg font-bold text-xs transition-colors shrink-0"
               >
                 Permanently Destroy Vault
               </button>

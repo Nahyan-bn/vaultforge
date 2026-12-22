@@ -9,10 +9,10 @@ interface OrbProps {
 
 export const SecurityScoreOrb: React.FC<OrbProps> = ({ score, size = 'md', className = '' }) => {
   const getScoreColor = (s: number) => {
-    if (s >= 85) return { stroke: '#22C55E', text: 'text-cyber-success', glow: 'shadow-[0_0_30px_rgba(34,197,94,0.3)]', label: 'EXCELLENT' };
-    if (s >= 65) return { stroke: '#c06cff', text: 'text-cyber-cyan', glow: 'shadow-[0_0_30px_rgba(192,108,255,0.35)]', label: 'HEALTHY' };
-    if (s >= 40) return { stroke: '#F59E0B', text: 'text-cyber-warning', glow: 'shadow-[0_0_30px_rgba(245,158,11,0.3)]', label: 'ATTENTION' };
-    return { stroke: '#FF4D6D', text: 'text-cyber-danger', glow: 'shadow-[0_0_30px_rgba(255,77,109,0.3)]', label: 'CRITICAL' };
+    if (s >= 85) return { stroke: '#22C55E', text: 'text-cyber-success', glow: 'shadow-[0_0_20px_rgba(34,197,94,0.18)]', label: 'EXCELLENT' };
+    if (s >= 65) return { stroke: '#D4AF37', text: 'text-cyber-accent', glow: 'shadow-[0_0_20px_rgba(212,175,55,0.18)]', label: 'HEALTHY' };
+    if (s >= 40) return { stroke: '#FB923C', text: 'text-cyber-warning', glow: 'shadow-[0_0_20px_rgba(251,146,60,0.18)]', label: 'ATTENTION' };
+    return { stroke: '#FF637E', text: 'text-cyber-danger', glow: 'shadow-[0_0_20px_rgba(255,99,126,0.18)]', label: 'CRITICAL' };
   };
 
   const { stroke, text, glow, label } = getScoreColor(score);
@@ -35,7 +35,7 @@ export const SecurityScoreOrb: React.FC<OrbProps> = ({ score, size = 'md', class
             cy="50"
             r="40"
             fill="none"
-            stroke="#3e2663"
+            stroke="#2A313C"
             strokeWidth="7"
           />
           {/* Animated Progress Ring */}

@@ -3,6 +3,7 @@ import { Navbar } from './Navbar';
 import { Sidebar } from './Sidebar';
 import { useVaultStore } from '../../store/vaultStore';
 import { Menu, X, ShieldAlert } from 'lucide-react';
+import { migrateAccentColor } from '../../utils/accentTheme';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -84,7 +85,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     return (
       <div className="min-h-screen bg-cyber-bg text-cyber-text flex flex-col font-sans selection:bg-cyber-primary/30 selection:text-cyber-cyan">
         {showPanicBanner && (
-          <div className="fixed top-20 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-xl bg-cyber-danger/90 border border-cyber-danger text-white shadow-2xl backdrop-blur-lg">
+          <div className="fixed top-20 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-xl bg-cyber-danger/95 border border-cyber-danger text-cyber-bg shadow-2xl backdrop-blur-lg">
             <ShieldAlert className="w-5 h-5" />
             <div className="font-mono text-xs">
               <p className="font-bold">PANIC LOCK TRIGGERED</p>
@@ -97,14 +98,12 @@ export const AppShell: React.FC<AppShellProps> = ({
     );
   }
 
-  const rawAccent = preferences.accentColor;
-  const accentColor =
-    !rawAccent || rawAccent === '#22E3FF' || rawAccent === '#2F6BFF' ? '#c06cff' : rawAccent;
+  const accentColor = migrateAccentColor(preferences.accentColor);
 
   return (
     <div
       style={{ '--vf-accent': accentColor } as React.CSSProperties}
-      className="min-h-screen bg-cyber-bg text-cyber-text flex flex-col font-sans selection:bg-cyber-primary/30 selection:text-cyber-cyan"
+      className="min-h-screen bg-cyber-bg text-cyber-text flex flex-col font-sans selection:bg-cyber-primary/30 selection:text-cyber-text"
     >
       <div className="h-0.5 w-full" style={{ backgroundColor: accentColor, opacity: 0.7 }} />
       <Navbar
@@ -115,7 +114,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       />
 
       {showPanicBanner && (
-        <div className="fixed top-20 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-xl bg-cyber-danger/90 border border-cyber-danger text-white shadow-2xl backdrop-blur-lg">
+        <div className="fixed top-20 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-xl bg-cyber-danger/95 border border-cyber-danger text-cyber-bg shadow-2xl backdrop-blur-lg">
           <ShieldAlert className="w-5 h-5" />
           <div className="font-mono text-xs">
             <p className="font-bold">PANIC LOCK TRIGGERED</p>
@@ -127,7 +126,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       <div className="lg:hidden flex items-center justify-between px-4 py-2 bg-cyber-bgSecondary border-b border-cyber-border">
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="flex items-center gap-2 text-xs font-mono text-cyber-cyan p-1.5 rounded-lg bg-cyber-card border border-cyber-border"
+          className="flex items-center gap-2 text-xs font-mono text-cyber-accentLight p-1.5 rounded-lg bg-cyber-card border border-cyber-borderInput"
         >
           {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           <span>MENU</span>
